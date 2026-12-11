@@ -1,5 +1,11 @@
 # Upgrades
 
+## Capsule Nexus 0.12.0 — the owner in the pane's record
+
+The regressions follow Capsule Nexus onto its renamed contracts, the
+Emission root and the owner kept in the pane's record (capsule-nexus
+0099cb6). Nothing they pass changes, and the patch still applies.
+
 ## Capsule Nexus 0.10.0 — the shared layer's 0.3.0
 
 The regressions follow Capsule Nexus onto the nexus crates and the

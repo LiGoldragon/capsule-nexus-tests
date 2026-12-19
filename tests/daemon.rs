@@ -3,16 +3,16 @@
 //! answers from a script, and keeps what it was asked.
 
 use capsule::emission::{
-    AgentList_Data, AgentStart_Data, Closing_Data, Creating_Data, Emission, Listing_Data, Outcome,
-    PaneClose_Data, PaneReport_Data, Pressing_Data, Prompting_Data, Reporting_Data, Starting_Data,
-    WorkspaceCreate_Data,
+    AgentList_Data, AgentPrompt_Data, AgentStart_Data, Closing_Data, Creating_Data, Emission,
+    Listing_Data, Outcome, PaneClose_Data, PaneReport_Data, Pressing_Data, Prompting_Data,
+    Reporting_Data, Starting_Data, WorkspaceCreate_Data,
 };
 use capsule::matrix::Configuration;
 use capsule::meta::Answerable as MetaAnswerable;
 use capsule::meta::Set;
 use capsule::signal::{
-    Answerable, Directory, Harness, Herdr, Input, Key, Known, Latest, Milliseconds, Model, ModelId,
-    Output, Pane, PaneId, Press_Data, Program, Prompt_Data, QuintupleEffort, Session,
+    Answerable, Directory, Harness, Herdr, Input, Key, Known, Latest, Latests, Milliseconds, Model,
+    ModelId, Output, Pane, PaneId, Press_Data, Program, Prompt_Data, QuintupleEffort, Session,
     SextupleEffort, Start_Data,
 };
 use capsule_nexus_daemon::{Capsule, Emitter};
@@ -20,6 +20,7 @@ use capsule_nexus_wire::configuration::ConfigurationFile;
 use capsule_nexus_wire::ValidAdmission;
 use harness::{Launch, SessionId};
 use loom::{Aspect, Domain, Faculty, ThreadName};
+use message::signal::{Letter, Message, RequestId, Sender};
 use nexus_serving::Unobserved;
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
@@ -120,7 +121,7 @@ fn directory(label: &str) -> std::path::PathBuf {
 
 fn nexus(
     label: &str,
-    latest_vector: Vec<Latest>,
+    latests: Vec<Latest>,
     answers: Vec<Result<Outcome, Unobserved>>,
 ) -> (Capsule<ScriptedEmitter>, Arc<Scripted>, std::path::PathBuf) {
     let scripted = Arc::new(Scripted::answering(answers));
@@ -128,7 +129,7 @@ fn nexus(
     let capsule = Capsule::new(
         Configuration {
             herdr: herdr(),
-            latest_vector,
+            latests: Latests(latests),
         },
         ConfigurationFile::in_state(&state),
         ScriptedEmitter(Arc::clone(&scripted)),
@@ -406,12 +407,27 @@ fn prompt_and_press_carry_their_emission_and_their_refusal() {
             Ok(Outcome::Pressing(Pressing_Data::Unpressed(4))),
         ],
     );
+    // The real Message: the kind, then the sender, the id and the text.
+    let message = Message::Notice(Letter {
+        sender: Sender(thread_name()),
+        request_id: RequestId("k7Ph".into()),
+        string: "The fix is landed.".into(),
+    });
     let prompt = Input::Prompt(Prompt_Data {
         pane: pane("w:p"),
-        message: message::signal::Message::Notice("The fix is landed.".into()),
+        message: message.clone(),
     });
     assert_eq!(prompt.answer(&capsule), Output::Prompted);
     assert_eq!(prompt.answer(&capsule), Output::Unprompted(3));
+    // The Message is handed to the translator whole, unworked.
+    assert_eq!(
+        scripted.asked.lock().unwrap()[0],
+        Emission::AgentPrompt(AgentPrompt_Data {
+            herdr: herdr(),
+            pane: pane("w:p"),
+            message,
+        })
+    );
     let press = Input::Press(Press_Data {
         pane: pane("w:p"),
         key_vector: vec![Key::Escape],
@@ -501,11 +517,13 @@ fn configure_latest_replaces_the_one_of_its_model_and_is_kept_in_the_file() {
     // pushed.
     let expected = Configuration {
         herdr: other,
-        latest_vector: every_latest_but_haiku()
-            .into_iter()
-            .filter(|held| !matches!(held.model, Model::Sol(_)))
-            .chain([replacement, sol])
-            .collect(),
+        latests: Latests(
+            every_latest_but_haiku()
+                .into_iter()
+                .filter(|held| !matches!(held.model, Model::Sol(_)))
+                .chain([replacement, sol])
+                .collect(),
+        ),
     };
     assert_eq!(capsule.configuration(), expected);
     assert_eq!(

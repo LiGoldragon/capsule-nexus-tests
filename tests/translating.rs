@@ -175,7 +175,8 @@ fn ordinary_text_is_read_into_an_input_and_its_output_written_back_as_text() {
 #[test]
 fn a_prompt_is_carried_whole_to_the_nexus_and_its_answer_written_back() {
     use capsule::signal::{Input, Output, Pane, PaneId, Prompt_Data, Session};
-    use message::signal::Message;
+    use loom::{Aspect, Domain, Faculty, ThreadName};
+    use message::signal::{Letter, Message, RequestId, Sender};
     let fixture = Fixture::new();
     let pane = Pane {
         session: Session("main".into()),
@@ -183,7 +184,14 @@ fn a_prompt_is_carried_whole_to_the_nexus_and_its_answer_written_back() {
     };
     let prompt = Input::Prompt(Prompt_Data {
         pane,
-        message: Message::Notice("The fix is landed.".into()),
+        message: Message::Notice(Letter {
+            sender: Sender(ThreadName {
+                domain: Domain("Loom".into()),
+                aspect: Aspect::Spiritual(Faculty("Higher".into())),
+            }),
+            request_id: RequestId("k7Ph".into()),
+            string: "The fix is landed.".into(),
+        }),
     });
     let carried = prompt.clone();
     let nexus = fixture.nexus("capsule.sock", move |call: capsule::signal::Input| {
@@ -194,7 +202,7 @@ fn a_prompt_is_carried_whole_to_the_nexus_and_its_answer_written_back() {
         fixture.request(
             Endpoint::Public,
             TextLane::PublicText,
-            "Prompt.{ { main 3 } Notice.«The fix is landed.» }"
+            "Prompt.{ { main 3 } Notice.{ { Loom Spiritual.Higher } k7Ph «The fix is landed.» } }"
         ),
         ["Unprompted.3"]
     );

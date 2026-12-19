@@ -1,13 +1,17 @@
 # Capsule Nexus tests
 
 The tests of the [Capsule Nexus](https://github.com/LiGoldragon/capsule-nexus)
-1.2.0, apart from its code. They run through the public surface of its crates
+1.2.4, apart from its code. They run through the public surface of its crates
 (`capsule-contract`, `capsule-nexus-wire`, `capsule-nexus-daemon`,
-`capsule-nexus-translator`, `message`, `loom`), taken by git at the one rev
-the workspace pins, and through the Capsule package built from that same rev.
+`capsule-nexus-translator`), taken by git at the one rev the workspace pins,
+and through the Capsule package built from that same rev. The `Message` and
+the `ThreadName` are the crates `message` and `loom` of
+[message-nexus](https://github.com/LiGoldragon/message-nexus), at the rev the
+capsule repository pins (`2192306`).
 
-The pin is `82094365edacc2d2b1371163200d562028c14734`, Capsule Nexus 1.2.0. Its
-shared translator libraries are pinned at the rev the capsule repository holds.
+The pin is `e2edf143424337cc974f2da8ff99a016830988f7`, Capsule Nexus 1.2.4
+(branch `notion-capsule`). Its shared libraries are pinned at the revs the
+capsule repository holds.
 
 The rev is written once, in the workspace dependencies of `Cargo.toml`: the
 Capsule package is built from this workspace's own `Cargo.nix`, where the
@@ -19,6 +23,10 @@ github:LiGoldragon/build-base#crate2nix -- generate` (`Cargo.nix`).
 
 - `tests/contract.rs`: what each contract's digest covers, and what each
   socket greets and refuses.
+- `tests/effort.rs`: the effort words of the contract, each read back, and
+  the key Codex reads an effort from.
+- `tests/latests.rs`: the Latests' two lookups, a Model's id by its variant
+  and a Latest replacing the one of its variant.
 - `tests/wire.rs`: the socket names and the configuration file's name.
 - `tests/daemon.rs`: the Matrix answering the public and the meta signal over
   an emitter that answers from a script: the daemon's `Capsule` over its public

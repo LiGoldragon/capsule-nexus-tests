@@ -1,5 +1,35 @@
 # Upgrades
 
+## 0.1.3 — the tests of Capsule Nexus 1.2.4
+
+The tests move to Capsule Nexus 1.2.4 (through 1.2.1 to 1.2.3), pinned by git
+at its commit `e2edf143424337cc974f2da8ff99a016830988f7` (branch
+`notion-capsule`), the four capsule crates at that rev. `message` and
+`loom` come from message-nexus at `2192306ef1e1ab3716307fce382aa509b62f86fa`
+(Notion message-nexus 0.1.0), as the capsule takes them, in place of the
+capsule's stand-ins; harness-nexus-library is at 1.0.2 (`1baa0d9`), the
+capsule's pin.
+
+- **1.2.1, `Latests`.** The `Configuration` holds `latests: Latests(..)` in
+  place of `latest_vector`. New `tests/latests.rs`: a Model's id by its
+  variant, its effort not read, and a Latest replacing the one of its variant,
+  the others retained and the new one pushed.
+- **1.2.2, the effort words.** New `tests/effort.rs`: each effort's word and
+  its reading back (`SextupleEffort::word`, `of_word`, `QuintupleEffort::word`),
+  `Model::effort` and `effort_word`, and `CODEX_EFFORT_CONFIGURATION_KEY`.
+- **1.2.4, the real `Message`.** A Prompt carries `Notice.{ Sender RequestId
+  String }`; the daemon hands it to `AgentPrompt` whole (now asserted); the
+  translator writes it to herdr as its canonical datom, which spans lines, so
+  the stub herdr records its arguments ended by NUL in place of a newline;
+  each of the six kinds is checked. The text lane reads
+  `Prompt.{ { main 3 } Notice.{ { Loom Spiritual.Higher } k7Ph «The fix is landed.» } }`,
+  and the live proof prompts with an `Order` of a real letter.
+- **Greetings.** The public socket greets with `3201765465725208255` and the
+  meta socket with `-5205579676146819623`; the 1.2.0 greetings
+  (`3492370245616432822`, `4982095968807819833`) and the 1.2.1 to 1.2.3 ones
+  (`-3614506294519479433`, `7445254433655848084`) are refused with the new
+  digest. The signal's own digest is `4416176199254173908` (since 1.2.1).
+
 ## 0.1.2 — the tests of Capsule Nexus 1.2.0
 
 The tests move to Capsule Nexus 1.2.0, commit `82094365edacc2d2b1371163200d562028c14734`,

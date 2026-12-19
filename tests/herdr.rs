@@ -15,7 +15,7 @@ use capsule::signal::{
 };
 use harness::{Launch, SessionId};
 use loom::{Aspect, Domain, Faculty, ThreadName};
-use message::signal::Message;
+use message::signal::{Letter, Message, RequestId, Sender};
 use nexus::{Rejection, Unobserved};
 use std::fs;
 use std::io::Write;
@@ -33,7 +33,8 @@ struct Fixture {
 }
 
 impl Fixture {
-    /// A herdr that records its arguments, one to a line, and then runs `body`.
+    /// A herdr that records its arguments, each ended by a NUL (an argument
+    /// may hold a newline: a Message's datom spans lines), and then runs `body`.
     fn new(body: &str) -> Self {
         let directory = std::env::temp_dir().join(format!(
             "capsule-herdr-fixture-{}-{}",
@@ -45,7 +46,7 @@ impl Fixture {
         let incomplete = directory.join("herdr-fixture.incomplete");
         let record = directory.join("arguments");
         let script = format!(
-            "#!/bin/sh\nprintf '%s\\n' \"$@\" > '{}'\n{}\n",
+            "#!/bin/sh\nprintf '%s\\0' \"$@\" > '{}'\n{}\n",
             record.display(),
             body
         );
@@ -86,7 +87,7 @@ impl Fixture {
     fn arguments(&self) -> Vec<String> {
         fs::read_to_string(&self.record)
             .expect("read recorded arguments")
-            .lines()
+            .split_terminator('\0')
             .map(str::to_owned)
             .collect()
     }
@@ -110,6 +111,21 @@ fn thread_name() -> ThreadName {
         domain: Domain("Test".into()),
         aspect: Aspect::Spiritual(Faculty("Capsule".into())),
     }
+}
+
+/// A letter from the test's thread, under one request id.
+fn letter(text: &str) -> Letter {
+    Letter {
+        sender: Sender(thread_name()),
+        request_id: RequestId("k7Ph".into()),
+        string: text.into(),
+    }
+}
+
+/// A Message of the kind `head` and the letter of `text`, written as its
+/// canonical datom, as the translator gives it to herdr: it spans lines.
+fn written(head: &str, text: &str) -> String {
+    format!("{head}.{{\n  {{ Test\n    Spiritual.Capsule }}\n  k7Ph\n  «{text}» }}")
 }
 
 /// The thread's name written as its datom, as herdr is given it.
@@ -412,7 +428,7 @@ fn a_prompt_carries_its_message_written_as_its_datom() {
     let emission = AgentPrompt_Data {
         herdr: fixture.herdr(),
         pane: pane("w:p"),
-        message: Message::Notice("The fix is landed.".into()),
+        message: Message::Notice(letter("The fix is landed.")),
     };
     assert_eq!(emission.emit(), Ok(Prompting_Data::Prompted));
     assert_eq!(
@@ -423,15 +439,40 @@ fn a_prompt_carries_its_message_written_as_its_datom() {
             "agent",
             "prompt",
             "w:p",
-            "Notice.«The fix is landed.»"
+            &written("Notice", "The fix is landed.")
         ])
     );
-    let question = AgentPrompt_Data {
-        message: Message::Question("Is it landed?".into()),
-        ..emission
-    };
-    question.emit().expect("prompted");
-    assert_eq!(fixture.arguments()[5], "Question.«Is it landed?»");
+    // Every kind is written by its own head, the letter after it.
+    for (message, text) in [
+        (
+            Message::Order(letter("Land it.")),
+            written("Order", "Land it."),
+        ),
+        (
+            Message::Question(letter("Is it landed?")),
+            written("Question", "Is it landed?"),
+        ),
+        (
+            Message::Verbatim(letter("land it")),
+            written("Verbatim", "land it"),
+        ),
+        (
+            Message::Paraphrased(letter("Land it.")),
+            written("Paraphrased", "Land it."),
+        ),
+        (
+            Message::Result(letter("It is landed.")),
+            written("Result", "It is landed."),
+        ),
+    ] {
+        AgentPrompt_Data {
+            message,
+            ..emission.clone()
+        }
+        .emit()
+        .expect("prompted");
+        assert_eq!(fixture.arguments()[5], text);
+    }
 }
 
 #[test]

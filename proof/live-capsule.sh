@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The live proof of the Capsule Nexus 1.2.0, on a Herdr of its own. It is run by hand.
+# The live proof of the Capsule Nexus 1.2.4, on a Herdr of its own. It is run by hand.
 #
 #   proof/live-capsule.sh <package-dir> <herdr-path> <directory> [<harness> <model.effort>]
 #
@@ -135,9 +135,10 @@ else
   exit 1
 fi
 
-# One prompt, and the wait until herdr lists the agent idle again: first
-# until it works (it may be done before a poll sees it), then until it rests.
-ask capsule "Prompt.{ $pane Notice.«Reply with one word, nothing more: ready.» }"
+# One prompt, a real Message (the kind, then the sender, an id, the text), and
+# the wait until herdr lists the agent idle again: first until it works (it
+# may be done before a poll sees it), then until it rests.
+ask capsule "Prompt.{ $pane Order.{ { Proof Spiritual.Capsule } k7Ph «Reply with one word, nothing more: ready.» } }"
 [[ $reply == Prompted ]] || { echo "the prompt was not answered Prompted" >&2; exit 1; }
 for _ in $(seq 1 60); do
   [[ $(agent_status) == idle ]] || break

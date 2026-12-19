@@ -3,7 +3,7 @@
 
 use capsule::matrix::Configuration;
 use capsule::signal::{
-    Herdr, Latest, Milliseconds, Model, ModelId, Program, QuintupleEffort, SextupleEffort,
+    Herdr, Latest, Latests, Milliseconds, Model, ModelId, Program, QuintupleEffort, SextupleEffort,
 };
 use capsule_nexus_tests::capsule_package_binary;
 use capsule_nexus_wire::configuration::ConfigurationFile;
@@ -46,7 +46,7 @@ fn the_file_it_writes_is_the_configuration_the_nexus_reads() {
                 program: Program("/path/to/herdr".into()),
                 milliseconds: Milliseconds(120_000),
             },
-            latest_vector: vec![
+            latests: Latests(vec![
                 Latest {
                     model: Model::Fable(QuintupleEffort::ExtraHigh),
                     model_id: ModelId("claude-fable-5-2".into()),
@@ -55,7 +55,7 @@ fn the_file_it_writes_is_the_configuration_the_nexus_reads() {
                     model: Model::Astra(SextupleEffort::Ultra),
                     model_id: ModelId("gpt-6.4-astra".into()),
                 },
-            ],
+            ]),
         }
     );
     assert!(!directory

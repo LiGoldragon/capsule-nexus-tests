@@ -89,28 +89,18 @@ for _ in $(seq 1 100); do
 done
 server_running || { echo "the herdr server did not start" >&2; cat "$base/herdr.log" >&2; exit 1; }
 
-# The Nexus, from its configuration file. The id of each Model is written
-# here once; the one this run starts is read from what is written.
-model_ids=(
-  Fable=claude-fable-5-2
-  Opus=claude-opus-5-5
-  Sonnet=claude-sonnet-5-5
-  Haiku=claude-haiku-5-5
-  Astra=gpt-6.3-astra
-  Sol=gpt-6.2-sol
-  Luna=gpt-6-luna
-  Terra=gpt-6.1-terra
-)
-latest=
+# The Nexus, from its configuration file. The Latest vector, every Model's id,
+# is written once, in checks/latest.datom; the id this run starts is read from it.
+latest=$(<"$(dirname "${BASH_SOURCE[0]}")/../checks/latest.datom")
 model_head=${model%%.*}
 model_id=
-for model_pair in "${model_ids[@]}"; do
-  latest+=" ${model_pair%%=*}.${model_pair#*=}"
-  [[ ${model_pair%%=*} != "$model_head" ]] || model_id=${model_pair#*=}
-done
+if [[ $latest == *" $model_head."* ]]; then
+  model_id=${latest#*" $model_head."}
+  model_id=${model_id%% *}
+fi
 [[ -n $model_id ]] || { echo "unknown model: $model" >&2; exit 1; }
 "$package/bin/capsule-configuration" "$state_place/capsule-configuration.signal" \
-  "{ { $herdr $milliseconds } [$latest ] }"
+  "{ { $herdr $milliseconds } $latest }"
 place="{ $session $runtime_place $state_place }"
 "$package/bin/capsule-pair" "$place" >"$base/pair.log" 2>&1 &
 pair_pid=$!

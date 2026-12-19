@@ -1,15 +1,16 @@
 [package]
 name = "capsule-nexus-tests"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 rust-version = "1.89"
 publish = false
 
 # The tests of Capsule Nexus 1.1.x, run through the public surface of its
 # crates, taken by git at the commit whose behaviour they test. A new capsule
-# commit is tested by repinning that rev in the workspace dependencies below
-# and in the flake's `capsule-nexus` input; the pins of the shared libraries
-# are the ones the capsule repository holds.
+# commit is tested by repinning that rev in the workspace dependencies below,
+# the one place it is written: the flake builds the Capsule package from these
+# same crates. The pins of the shared libraries are the ones the capsule
+# repository holds.
 [workspace]
 
 [workspace.dependencies]

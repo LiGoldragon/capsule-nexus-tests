@@ -10,11 +10,11 @@ The pin is `192feabc1412932546d79d0e552dd50ca9c16db6`, the last capsule commit
 whose behaviour changed (1.1.1). Capsule Nexus 1.1.2 only removes these tests
 from its code, so it is tested at that rev.
 
-A new capsule commit is tested by repinning that rev in the workspace
-dependencies of `Cargo.toml` and in the `capsule-nexus` input of `flake.nix`,
-then `nix flake lock --update-input capsule-nexus`, `cargo update -p
-capsule-contract` and `nix run github:LiGoldragon/build-base#crate2nix --
-generate`.
+The rev is written once, in the workspace dependencies of `Cargo.toml`: the
+Capsule package is built from this workspace's own `Cargo.nix`, where the
+capsule crates are git dependencies. A new capsule commit is tested by changing
+that rev, then `cargo update -p capsule-contract` (the lock) and `nix run
+github:LiGoldragon/build-base#crate2nix -- generate` (`Cargo.nix`).
 
 ## What runs
 
@@ -34,7 +34,8 @@ generate`.
   filesystem as it was; it runs the Capsule package's daemon.
 - `checks/paired-relaunch.sh` and `checks/place-preparation.sh`: the pair
   launcher and the daemon on a place, run by the flake against the Capsule
-  package.
+  package. `checks/latest.datom` holds the Latest vector, the id of each Model,
+  once; both scripts and the live proof read it.
 - `proof/live-capsule.sh`: the live proof, run by hand on a herdr of its own;
   it starts a real agent and prompts it once, a billed turn.
 

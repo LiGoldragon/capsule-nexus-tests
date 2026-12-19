@@ -1,5 +1,17 @@
 # Upgrades
 
+## 0.1.1 — one pin, one list of model ids, a green gate
+
+- The capsule is pinned once, in `Cargo.toml`. The flake's `capsule-nexus`
+  input is gone: the Capsule package (`packages.capsule`) is built from this
+  workspace's own `Cargo.nix`, where the capsule crates are git dependencies,
+  with the capsule's own composition of its binaries. Repinning is one step: the
+  rev in `Cargo.toml`, then the lock and `Cargo.nix` regenerated.
+- The ids of the eight models are written once, in `checks/latest.datom`; the
+  two checks and the live proof read it, where each held its own copy.
+- `Cargo.nix` is regenerated as crate2nix writes it, its final empty line
+  included, so `checks.cargo-nix` and `checks.default` are green.
+
 ## 0.1.0 — the tests of Capsule Nexus 1.1.x, in a repository of their own
 
 The tests move here from capsule-nexus (audit 8), which removes them in 1.1.2.

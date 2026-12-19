@@ -3,11 +3,6 @@
 
   inputs = {
     base.url = "github:LiGoldragon/build-base";
-    # The Capsule Nexus at the last commit whose behaviour changed: the
-    # package its process scenarios run is built from this rev, and the
-    # workspace takes its crates by git at the same rev. A new capsule commit
-    # is tested by repinning this rev and the one in Cargo.toml.
-    capsule-nexus.url = "github:LiGoldragon/capsule-nexus/192feabc1412932546d79d0e552dd50ca9c16db6";
   };
 
   # Every crate, third-party or member, is one buildRustCrate derivation.
@@ -16,11 +11,82 @@
   # Cargo.toml or Cargo.lock:
   #   nix run github:LiGoldragon/build-base#crate2nix -- generate
   outputs =
-    { self, base, capsule-nexus }:
+    { self, base }:
     let
       lib = base.inputs.nixpkgs.lib;
       cargoNix = ./Cargo.nix;
-      capsuleOf = pkgs: capsule-nexus.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      # The Capsule package the process scenarios run, built from this
+      # workspace's own Cargo.nix, where the capsule crates are git
+      # dependencies at the one rev Cargo.toml pins. A git crate is a library
+      # whose binaries Cargo.nix does not list, so each is named here, as the
+      # capsule's own Cargo.nix names it; the build is the capsule's, its
+      # daemon on no feature and its translator crate on `default` and `text`.
+      capsules = lib.genAttrs base.lib.systems (
+        system:
+        let
+          context = base.lib.contexts.${system};
+          pkgs = context.pkgs;
+          composed = base.lib.workspace.${system} { inherit cargoNix; };
+          # A git crate built with its binaries, on a feature set.
+          crateWith =
+            crateName: binaries: features:
+            let
+              packageId = crateName;
+              crates = composed.workspace.internal.builtRustCratesWithFeatures {
+                inherit packageId features;
+                buildRustCrateForPkgsFunc = composed.buildRustCrateForPkgsFor {
+                  inherit packageId features;
+                  runTests = false;
+                };
+                runTests = false;
+              };
+            in
+            crates.crates.${packageId}.override (old: {
+              crateOverrides = old.crateOverrides // {
+                ${crateName} = attributes: (old.crateOverrides.${crateName} attributes) // { crateBin = binaries; };
+              };
+            });
+          binary = name: path: requiredFeatures: { inherit name path requiredFeatures; };
+          daemon = crateWith "capsule-nexus-daemon" [ (binary "capsule-nexus-daemon" "src/main.rs" [ ]) ] [ ];
+          built =
+            crateWith "capsule-nexus-translator"
+              (map (name: binary name "src/bin/${name}.rs" [ "text" ]) [
+                "capsule"
+                "capsule-configuration"
+                "capsule-meta"
+                "capsule-pair"
+                "capsule-place"
+                "capsule-translator"
+              ])
+              [ "default" "text" ];
+          translator = pkgs.runCommand "capsule-translator" { } ''
+            mkdir -p "$out/bin"
+            cp ${built}/bin/capsule-translator "$out/bin/capsule-translator"
+          '';
+          cli = pkgs.runCommand "capsule-nexus-cli" { } ''
+            mkdir -p "$out/bin" "$out/libexec"
+            for executable in capsule capsule-meta capsule-place capsule-configuration; do
+              cp ${built}/bin/$executable "$out/bin/$executable"
+            done
+            cp ${built}/bin/capsule-pair "$out/libexec/capsule-pair-launcher"
+          '';
+          pair = pkgs.writeShellScriptBin "capsule-pair" ''
+            if [[ $# -ne 1 ]]; then
+              echo "usage: capsule-pair '<Place>'" >&2
+              exit 64
+            fi
+            exec ${cli}/libexec/capsule-pair-launcher "$1" \
+              ${daemon}/bin/capsule-nexus-daemon \
+              ${translator}/bin/capsule-translator \
+              70000 8388608 25 1048576 64
+          '';
+        in
+        pkgs.symlinkJoin {
+          name = "capsule-nexus";
+          paths = [ daemon translator cli pair ];
+        }
+      );
+      capsuleOf = pkgs: capsules.${pkgs.stdenv.hostPlatform.system};
       workspace = base.lib.workspaceOutputs {
         inherit cargoNix;
         # The tests are written for every feature on, as `cargo test
@@ -58,11 +124,11 @@
                 value = doc member (lib.attrNames (workspace.internal.crates.${workspace.workspaceMembers.${member}.packageId}.features or { })) [ "-D" "warnings" ];
               }) (lib.attrNames workspace.workspaceMembers)
             );
-            # A shell scenario runs the Capsule package built from the pinned rev.
+            # A shell scenario runs the Capsule package built from the pinned rev, with the one Latest vector.
             script =
               name:
-              pkgs.runCommand "capsule-${name}" { inherit package; script = ./checks/${name}.sh; } ''
-                ${pkgs.bash}/bin/bash "$script" "$package"
+              pkgs.runCommand "capsule-${name}" { inherit package; script = ./checks/${name}.sh; latest = ./checks/latest.datom; } ''
+                ${pkgs.bash}/bin/bash "$script" "$package" "$latest"
                 touch "$out"
               '';
           in
@@ -83,7 +149,7 @@
       # The Capsule package the process scenarios run, named here so a run by
       # hand takes its directory from `nix build .#capsule`.
       packages = lib.mapAttrs (
-        system: built: built // { capsule = capsule-nexus.packages.${system}.default; }
+        system: built: built // { capsule = capsules.${system}; }
       ) workspace.packages;
       inherit (workspace) checks devShells;
     };

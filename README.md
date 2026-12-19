@@ -1,14 +1,13 @@
 # Capsule Nexus tests
 
 The tests of the [Capsule Nexus](https://github.com/LiGoldragon/capsule-nexus)
-1.1.x, apart from its code. They run through the public surface of its crates
+1.2.0, apart from its code. They run through the public surface of its crates
 (`capsule-contract`, `capsule-nexus-wire`, `capsule-nexus-daemon`,
 `capsule-nexus-translator`, `message`, `loom`), taken by git at the one rev
 the workspace pins, and through the Capsule package built from that same rev.
 
-The pin is `192feabc1412932546d79d0e552dd50ca9c16db6`, the last capsule commit
-whose behaviour changed (1.1.1). Capsule Nexus 1.1.2 only removes these tests
-from its code, so it is tested at that rev.
+The pin is `82094365edacc2d2b1371163200d562028c14734`, Capsule Nexus 1.2.0. Its
+shared translator libraries are pinned at the rev the capsule repository holds.
 
 The rev is written once, in the workspace dependencies of `Cargo.toml`: the
 Capsule package is built from this workspace's own `Cargo.nix`, where the

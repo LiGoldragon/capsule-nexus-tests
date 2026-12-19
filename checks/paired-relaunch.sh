@@ -6,7 +6,7 @@ base=$(mktemp -d)
 milliseconds=60000
 # The Latest vector, every Model's id, is written once, in checks/latest.datom.
 latest=$(<"${2:?latest}")
-haiku_id=${latest#*" Haiku."}
+haiku_id=${latest#*"{ Haiku.Medium "}
 haiku_id=${haiku_id%% *}
 launchers=()
 
@@ -44,7 +44,7 @@ start_pair() {
   done
   [[ ${#child_pids[@]} -eq 2 ]]
   [[ -S $directory/capsule-meta-translator.sock ]]
-  "$package/bin/capsule-meta" "Configure.Latest.Haiku.$haiku_id" \
+  "$package/bin/capsule-meta" "Configure.Latest.{ Haiku.Medium $haiku_id }" \
     | grep -q Configured
 }
 

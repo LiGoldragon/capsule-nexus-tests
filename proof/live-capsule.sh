@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The live proof of the Capsule Nexus 1.1.x, on a Herdr of its own. It is run by hand.
+# The live proof of the Capsule Nexus 1.2.0, on a Herdr of its own. It is run by hand.
 #
 #   proof/live-capsule.sh <package-dir> <herdr-path> <directory> [<harness> <model.effort>]
 #
@@ -94,8 +94,9 @@ server_running || { echo "the herdr server did not start" >&2; cat "$base/herdr.
 latest=$(<"$(dirname "${BASH_SOURCE[0]}")/../checks/latest.datom")
 model_head=${model%%.*}
 model_id=
-if [[ $latest == *" $model_head."* ]]; then
-  model_id=${latest#*" $model_head."}
+if [[ $latest == *"{ $model_head."* ]]; then
+  model_id=${latest#*"{ $model_head."}
+  model_id=${model_id#* }
   model_id=${model_id%% *}
 fi
 [[ -n $model_id ]] || { echo "unknown model: $model" >&2; exit 1; }
@@ -111,7 +112,7 @@ for _ in $(seq 1 200); do
 done
 [[ -S $runtime_place/capsule.sock ]] || { cat "$base/pair.log" >&2; exit 1; }
 
-ask capsule-meta "Configure.Latest.$model_head.$model_id"
+ask capsule-meta "Configure.Latest.{ $model $model_id }"
 agent_status() {
   "$herdr" --session "$session" agent list | python3 -c '
 import json, sys

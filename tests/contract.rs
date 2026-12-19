@@ -12,7 +12,7 @@ fn the_contracts_cover_what_they_import() {
     assert_eq!(
         signal::DIGEST,
         Handshake::composed(
-            ContractDigest(5_043_139_078_374_176_710),
+            ContractDigest(-663_980_972_862_077_864),
             &[
                 nexus::DIGEST,
                 message::signal::DIGEST,
@@ -31,7 +31,7 @@ fn the_contracts_cover_what_they_import() {
 }
 
 /// The signal comes in nothing wrapped, so each socket greets with the
-/// digest of the signal itself. These two values identify the 1.1.1 wire
+/// digest of the signal itself. These two values identify the 1.2.0 wire
 /// to outside clients.
 #[test]
 fn both_sockets_greet_with_the_signal_itself() {
@@ -53,9 +53,9 @@ fn both_sockets_greet_with_the_signal_itself() {
     );
 }
 
-/// Peers on 0.12.8, on 1.0.0, on 1.0.1 and 1.0.2, and on 1.1.0 greeted
-/// with their own digests, the last four over the Call envelope. The
-/// receiver returns its own digest to each of them.
+/// Peers on 0.12.8, on 1.0.0, on 1.0.1 and 1.0.2, on 1.1.0 and on 1.1.1
+/// greeted with their own digests, the four before 1.1.1 over the Call
+/// envelope. The receiver returns its own digest to each of them.
 #[test]
 fn both_sockets_refuse_the_predecessors_with_the_current_digest() {
     for (old_public, old_meta) in [
@@ -63,6 +63,7 @@ fn both_sockets_refuse_the_predecessors_with_the_current_digest() {
         (3_670_452_718_644_902_924, 3_604_744_331_957_054_185),
         (-51_456_225_404_318_977, 2_503_255_465_091_722_664),
         (-4_786_689_020_765_508_702, -5_702_562_799_808_329_670),
+        (4_665_067_373_384_797_199, -5_079_629_120_090_245_485),
     ] {
         let old_public = Handshake {
             contract_digest: ContractDigest(old_public),
@@ -93,5 +94,5 @@ fn neither_socket_accepts_the_others_greeting() {
     );
 }
 
-const PUBLIC_GREETING: i64 = 4_665_067_373_384_797_199;
-const META_GREETING: i64 = -5_079_629_120_090_245_485;
+const PUBLIC_GREETING: i64 = 3_492_370_245_616_432_822;
+const META_GREETING: i64 = 4_982_095_968_807_819_833;

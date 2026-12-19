@@ -1,5 +1,24 @@
 # Upgrades
 
+## 0.1.2 — the tests of Capsule Nexus 1.2.0
+
+The tests move to Capsule Nexus 1.2.0, commit `82094365edacc2d2b1371163200d562028c14734`,
+and the translator libraries to the rev it pins (`1c5c8f1`, translator-contract
+0.6.0).
+
+- `Latest` is `{ Model ModelId }`, looked up by the model's variant whatever
+  its effort. The tests build it as a struct; `CompleteConfiguration`,
+  `EVERY_MODEL` and the completeness test are gone, and `ConfigurationFile`
+  reads and writes the `Configuration` itself. `checks/latest.datom` and the
+  shell checks write each Latest as `{ Model.Medium id }`.
+- New: a Start whose model has no Latest answers `Unlaunchable`, with nothing
+  emitted; a configuration holding one Latest, or none, is written by
+  `capsule-configuration` and held by the Nexus.
+- A Codex `AgentStart` that carries `Begin` is `Rejected(Unadmitted)` and runs
+  no herdr (it wrote no words before).
+- The greetings are `3492370245616432822` (public) and `4982095968807819833`
+  (meta); the 1.1.1 greetings are refused with the new digest.
+
 ## 0.1.1 — one pin, one list of model ids, a green gate
 
 - The capsule is pinned once, in `Cargo.toml`. The flake's `capsule-nexus`

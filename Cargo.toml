@@ -1,11 +1,11 @@
 [package]
 name = "capsule-nexus-tests"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2021"
 rust-version = "1.89"
 publish = false
 
-# The tests of Capsule Nexus 1.1.x, run through the public surface of its
+# The tests of Capsule Nexus 1.2.0, run through the public surface of its
 # crates, taken by git at the commit whose behaviour they test. A new capsule
 # commit is tested by repinning that rev in the workspace dependencies below,
 # the one place it is written: the flake builds the Capsule package from these
@@ -14,12 +14,12 @@ publish = false
 [workspace]
 
 [workspace.dependencies]
-capsule-contract = { git = "https://github.com/LiGoldragon/capsule-nexus", rev = "192feabc1412932546d79d0e552dd50ca9c16db6" }
-capsule-nexus-wire = { git = "https://github.com/LiGoldragon/capsule-nexus", rev = "192feabc1412932546d79d0e552dd50ca9c16db6" }
-capsule-nexus-daemon = { git = "https://github.com/LiGoldragon/capsule-nexus", rev = "192feabc1412932546d79d0e552dd50ca9c16db6" }
-capsule-nexus-translator = { git = "https://github.com/LiGoldragon/capsule-nexus", rev = "192feabc1412932546d79d0e552dd50ca9c16db6" }
-message = { git = "https://github.com/LiGoldragon/capsule-nexus", rev = "192feabc1412932546d79d0e552dd50ca9c16db6" }
-loom = { git = "https://github.com/LiGoldragon/capsule-nexus", rev = "192feabc1412932546d79d0e552dd50ca9c16db6" }
+capsule-contract = { git = "https://github.com/LiGoldragon/capsule-nexus", rev = "82094365edacc2d2b1371163200d562028c14734" }
+capsule-nexus-wire = { git = "https://github.com/LiGoldragon/capsule-nexus", rev = "82094365edacc2d2b1371163200d562028c14734" }
+capsule-nexus-daemon = { git = "https://github.com/LiGoldragon/capsule-nexus", rev = "82094365edacc2d2b1371163200d562028c14734" }
+capsule-nexus-translator = { git = "https://github.com/LiGoldragon/capsule-nexus", rev = "82094365edacc2d2b1371163200d562028c14734" }
+message = { git = "https://github.com/LiGoldragon/capsule-nexus", rev = "82094365edacc2d2b1371163200d562028c14734" }
+loom = { git = "https://github.com/LiGoldragon/capsule-nexus", rev = "82094365edacc2d2b1371163200d562028c14734" }
 
 [features]
 default = []
@@ -39,9 +39,9 @@ nexus = { git = "https://github.com/LiGoldragon/nexus", rev = "7708f8fd1e6dbea51
 nexus-exchange = { git = "https://github.com/LiGoldragon/nexus", rev = "7708f8fd1e6dbea514946018f1b471e186bc4ab0", default-features = false }
 nexus-serving = { git = "https://github.com/LiGoldragon/nexus", rev = "7708f8fd1e6dbea514946018f1b471e186bc4ab0", default-features = false }
 shared-translator = { package = "translator", git = "https://github.com/LiGoldragon/translator", rev = "ec4980317a06b2d0c2d3430e6d4f9e6dd47c7eb0", default-features = false, features = ["unix"] }
-translator-client = { git = "https://github.com/LiGoldragon/translator", rev = "d59fb486e737f447a98671254df1bc8a7bcdc329", default-features = false, optional = true }
-translator-serving = { git = "https://github.com/LiGoldragon/translator", rev = "d59fb486e737f447a98671254df1bc8a7bcdc329", default-features = false, optional = true }
-translator-contract = { git = "https://github.com/LiGoldragon/translator", rev = "d59fb486e737f447a98671254df1bc8a7bcdc329", default-features = false, optional = true }
+translator-client = { git = "https://github.com/LiGoldragon/translator", rev = "1c5c8f17baf1788da7d00723d6964fba2a10510c", default-features = false, optional = true }
+translator-serving = { git = "https://github.com/LiGoldragon/translator", rev = "1c5c8f17baf1788da7d00723d6964fba2a10510c", default-features = false, optional = true }
+translator-contract = { git = "https://github.com/LiGoldragon/translator", rev = "1c5c8f17baf1788da7d00723d6964fba2a10510c", default-features = false, optional = true }
 rkyv = { version = "0.8", default-features = false, features = ["std", "bytecheck", "little_endian", "pointer_width_32", "unaligned"] }
 
 [[test]]

@@ -248,7 +248,7 @@ fn a_start_is_read_into_its_variants_and_its_pane_written_back() {
 #[test]
 fn every_meta_input_is_carried_whole_to_the_nexus() {
     use capsule::meta::{Input, Output, Set};
-    use capsule::signal::{Herdr, Latest, Milliseconds, ModelId, Program};
+    use capsule::signal::{Herdr, Latest, Milliseconds, Model, ModelId, Program, SextupleEffort};
     for (text, set) in [
         (
             "Configure.Herdr.{ /usr/bin/herdr 120000 }",
@@ -258,8 +258,11 @@ fn every_meta_input_is_carried_whole_to_the_nexus() {
             }),
         ),
         (
-            "Configure.Latest.Astra.gpt-6.4-astra",
-            Set::Latest(Latest::Astra(ModelId("gpt-6.4-astra".into()))),
+            "Configure.Latest.{ Astra.Medium gpt-6.4-astra }",
+            Set::Latest(Latest {
+                model: Model::Astra(SextupleEffort::Medium),
+                model_id: ModelId("gpt-6.4-astra".into()),
+            }),
         ),
     ] {
         let fixture = Fixture::new();

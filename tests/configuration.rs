@@ -2,26 +2,16 @@
 //! writes is the one the Nexus reads.
 
 use capsule::matrix::Configuration;
-use capsule::signal::{Herdr, Latest, Milliseconds, ModelId, Program};
+use capsule::signal::{
+    Herdr, Latest, Milliseconds, Model, ModelId, Program, QuintupleEffort, SextupleEffort,
+};
 use capsule_nexus_tests::capsule_package_binary;
 use capsule_nexus_wire::configuration::ConfigurationFile;
 use std::process::Command;
 
-/// One Latest for every Model, in the order of `capsule::EVERY_MODEL`.
-const EVERY_LATEST: &str = "[ Fable.claude-fable-5-2 Opus.claude-opus-5-5 \
-     Sonnet.claude-sonnet-5-5 Haiku.claude-haiku-5-5 Astra.gpt-6.3-astra \
-     Sol.gpt-6.2-sol Luna.gpt-6-luna Terra.gpt-6.1-terra ]";
-
-const EVERY_ID: [&str; 8] = [
-    "claude-fable-5-2",
-    "claude-opus-5-5",
-    "claude-sonnet-5-5",
-    "claude-haiku-5-5",
-    "gpt-6.3-astra",
-    "gpt-6.2-sol",
-    "gpt-6-luna",
-    "gpt-6.1-terra",
-];
+/// The Latests the file holds, each a Model at an effort and its id: no one
+/// Latest per Model is required, and the efforts need not be the lowest.
+const LATESTS: &str = "[ { Fable.ExtraHigh claude-fable-5-2 } { Astra.Ultra gpt-6.4-astra } ]";
 
 fn tool(arguments: &[&str]) -> std::process::Output {
     Command::new(capsule_package_binary("capsule-configuration"))
@@ -46,32 +36,27 @@ fn the_file_it_writes_is_the_configuration_the_nexus_reads() {
     let file = directory.join(capsule_nexus_wire::CONFIGURATION_FILE_NAME);
     let output = tool(&[
         file.to_str().expect("path"),
-        &format!("{{ {{ /path/to/herdr 120000 }} {EVERY_LATEST} }}"),
+        &format!("{{ {{ /path/to/herdr 120000 }} {LATESTS} }}"),
     ]);
     assert!(output.status.success(), "{output:?}");
     assert_eq!(
         ConfigurationFile::at(&file).read().expect("the archive"),
-        capsule::CompleteConfiguration::of(&Configuration {
+        Configuration {
             herdr: Herdr {
                 program: Program("/path/to/herdr".into()),
                 milliseconds: Milliseconds(120_000),
             },
-            latest_vector: EVERY_ID
-                .into_iter()
-                .zip([
-                    Latest::Fable,
-                    Latest::Opus,
-                    Latest::Sonnet,
-                    Latest::Haiku,
-                    Latest::Astra,
-                    Latest::Sol,
-                    Latest::Luna,
-                    Latest::Terra,
-                ])
-                .map(|(id, latest)| latest(ModelId(id.into())))
-                .collect(),
-        })
-        .expect("complete")
+            latest_vector: vec![
+                Latest {
+                    model: Model::Fable(QuintupleEffort::ExtraHigh),
+                    model_id: ModelId("claude-fable-5-2".into()),
+                },
+                Latest {
+                    model: Model::Astra(SextupleEffort::Ultra),
+                    model_id: ModelId("gpt-6.4-astra".into()),
+                },
+            ],
+        }
     );
     assert!(!directory
         .join(format!(
@@ -91,12 +76,28 @@ fn what_is_not_a_configuration_writes_nothing() {
         "{ { /path/to/herdr 120000 } [ Haiku ] }",
     ]);
     assert!(!output.status.success());
-    let incomplete = tool(&[
+    // The Latest of the 1.1 file, a variant holding an id, is not a Latest.
+    let old = tool(&[
         file.to_str().expect("path"),
         "{ { /path/to/herdr 120000 } [ Haiku.claude-haiku-5-5 ] }",
     ]);
-    assert!(!incomplete.status.success());
+    assert!(!old.status.success());
     assert!(!file.exists());
     assert!(!tool(&[]).status.success());
+    let _ = std::fs::remove_dir_all(directory);
+}
+
+#[test]
+fn a_configuration_without_a_latest_for_every_model_is_written() {
+    let directory = directory("partial");
+    let file = directory.join(capsule_nexus_wire::CONFIGURATION_FILE_NAME);
+    for latests in ["[]", "[ { Opus.Low claude-opus-5-5 } ]"] {
+        let output = tool(&[
+            file.to_str().expect("path"),
+            &format!("{{ {{ /path/to/herdr 120000 }} {latests} }}"),
+        ]);
+        assert!(output.status.success(), "{latests}: {output:?}");
+        assert!(file.exists(), "{latests}");
+    }
     let _ = std::fs::remove_dir_all(directory);
 }

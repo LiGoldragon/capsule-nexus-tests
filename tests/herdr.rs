@@ -383,9 +383,26 @@ fn a_launch_goes_into_the_harnesss_own_command_line_after_the_model_and_its_effo
     );
     assert_eq!(tail(Harness::Claude, None), claude(&[]));
     assert_eq!(tail(Harness::Codex, resume()), codex(&["resume", "abc-1"]));
-    // Codex takes no id to begin: Begin writes nothing.
-    assert_eq!(tail(Harness::Codex, begin()), codex(&[]));
     assert_eq!(tail(Harness::Codex, None), codex(&[]));
+}
+
+/// Codex takes no id to begin a session: an AgentStart that carries one is
+/// refused before the call, so herdr is never run.
+#[test]
+fn a_codex_start_that_begins_a_session_is_rejected_unadmitted_and_runs_no_herdr() {
+    let fixture = Fixture::answering(AGENT_STARTED);
+    let emission = agent_start(
+        &fixture,
+        Harness::Codex,
+        haiku(),
+        "w1:p1",
+        Some(Launch::Begin(SessionId("abc-1".into()))),
+    );
+    assert_eq!(
+        emission.emit(),
+        Err(Unobserved::Rejected(Rejection::Unadmitted))
+    );
+    assert!(!fixture.record.exists());
 }
 
 #[test]

@@ -15,7 +15,6 @@ use capsule::signal::{
     Output, Pane, PaneId, Press_Data, Program, Prompt_Data, QuintupleEffort, Session,
     SextupleEffort, Start_Data,
 };
-use capsule::CompleteConfiguration;
 use capsule_nexus_daemon::{Capsule, Emitter};
 use capsule_nexus_wire::configuration::ConfigurationFile;
 use capsule_nexus_wire::ValidAdmission;
@@ -82,25 +81,33 @@ fn haiku() -> Model {
     Model::Haiku(QuintupleEffort::High)
 }
 
-/// The Latest of the model, as the one the Latest's own variant is.
+/// The Latest of the model, as a Latest holds it: the model and its id.
 fn latest(model: &Model, id: &str) -> Latest {
-    let id = ModelId(id.into());
-    match model {
-        Model::Fable(_) => Latest::Fable(id),
-        Model::Opus(_) => Latest::Opus(id),
-        Model::Sonnet(_) => Latest::Sonnet(id),
-        Model::Haiku(_) => Latest::Haiku(id),
-        Model::Astra(_) => Latest::Astra(id),
-        Model::Sol(_) => Latest::Sol(id),
-        Model::Luna(_) => Latest::Luna(id),
-        Model::Terra(_) => Latest::Terra(id),
+    Latest {
+        model: model.clone(),
+        model_id: ModelId(id.into()),
     }
 }
 
-/// One Latest for every Model, each named by the model's own id.
-fn every_latest() -> Vec<Latest> {
-    capsule::EVERY_MODEL
+/// The eight models, once each, at an effort each has.
+fn every_model() -> [Model; 8] {
+    [
+        Model::Fable(QuintupleEffort::Low),
+        Model::Opus(QuintupleEffort::Low),
+        Model::Sonnet(QuintupleEffort::Low),
+        Model::Haiku(QuintupleEffort::Low),
+        Model::Astra(SextupleEffort::Low),
+        Model::Sol(SextupleEffort::Low),
+        Model::Luna(QuintupleEffort::Low),
+        Model::Terra(SextupleEffort::Low),
+    ]
+}
+
+/// One Latest for every Model but Haiku, each named by the model's own id.
+fn every_latest_but_haiku() -> Vec<Latest> {
+    every_model()
         .iter()
+        .filter(|model| !matches!(model, Model::Haiku(_)))
         .map(|model| latest(model, &format!("{model:?}-id")))
         .collect()
 }
@@ -118,14 +125,11 @@ fn nexus(
 ) -> (Capsule<ScriptedEmitter>, Arc<Scripted>, std::path::PathBuf) {
     let scripted = Arc::new(Scripted::answering(answers));
     let state = directory(label);
-    let mut every = every_latest();
-    every.extend(latest_vector);
     let capsule = Capsule::new(
-        CompleteConfiguration::of(&Configuration {
+        Configuration {
             herdr: herdr(),
-            latest_vector: every,
-        })
-        .expect("one Latest for every Model"),
+            latest_vector,
+        },
         ConfigurationFile::in_state(&state),
         ScriptedEmitter(Arc::clone(&scripted)),
         admission(),
@@ -313,19 +317,45 @@ fn a_workspace_refused_leaves_no_pane_to_close() {
 }
 
 #[test]
-fn a_configuration_without_a_latest_for_every_model_is_refused() {
-    let opus = latest(&Model::Opus(QuintupleEffort::Low), "claude-opus-5-5");
-    assert_eq!(
-        CompleteConfiguration::of(&Configuration {
-            herdr: herdr(),
-            latest_vector: vec![opus],
-        }),
-        Err(capsule::EVERY_MODEL
-            .iter()
-            .filter(|model| !matches!(model, Model::Opus(_)))
-            .cloned()
-            .collect())
+fn a_start_whose_model_has_no_latest_is_unlaunchable_and_emits_nothing() {
+    // The configuration holds a Latest for Opus only: no one Latest per model
+    // is required, and a model without one has no id to start with.
+    let (capsule, scripted, state) = nexus(
+        "no-latest",
+        vec![latest(
+            &Model::Opus(QuintupleEffort::Low),
+            "claude-opus-5-5",
+        )],
+        vec![],
     );
+    assert_eq!(Input::Start(start()).answer(&capsule), Output::Unlaunchable);
+    assert!(scripted.asked.lock().unwrap().is_empty());
+    // A model of another variant is looked up by its variant alone.
+    let (capsule, scripted, state_of_opus) = nexus(
+        "latest-of-opus",
+        vec![latest(
+            &Model::Opus(QuintupleEffort::Low),
+            "claude-opus-5-5",
+        )],
+        vec![created("w:p"), reported(), started()],
+    );
+    assert_eq!(
+        Input::Start(Start_Data {
+            model: Model::Opus(QuintupleEffort::Max),
+            ..start()
+        })
+        .answer(&capsule),
+        Output::Started(pane("w:p"))
+    );
+    assert_eq!(scripted.asked.lock().unwrap().len(), 3);
+    // A configuration with no Latest at all is a configuration the Nexus
+    // holds: every Start answers Unlaunchable.
+    let (empty, emitted, state_of_empty) = nexus("empty", vec![], vec![]);
+    assert_eq!(Input::Start(start()).answer(&empty), Output::Unlaunchable);
+    assert!(emitted.asked.lock().unwrap().is_empty());
+    for directory in [state, state_of_opus, state_of_empty] {
+        let _ = std::fs::remove_dir_all(directory);
+    }
 }
 
 #[test]
@@ -444,7 +474,13 @@ fn close_emits_the_close_and_a_refusal_is_its_answer() {
 fn configure_latest_replaces_the_one_of_its_model_and_is_kept_in_the_file() {
     let (capsule, _scripted, state) = nexus(
         "configure",
-        vec![latest(&haiku(), "claude-haiku-5-5")],
+        every_latest_but_haiku()
+            .into_iter()
+            .chain([latest(
+                &Model::Haiku(QuintupleEffort::Low),
+                "claude-haiku-5-5",
+            )])
+            .collect(),
         vec![],
     );
     let configure = |set: Set| capsule::meta::Input::Configure(set).answer(&capsule);
@@ -460,13 +496,14 @@ fn configure_latest_replaces_the_one_of_its_model_and_is_kept_in_the_file() {
         milliseconds: Milliseconds(5_000),
     };
     configure(Set::Herdr(other.clone()));
-    // The others are retained, in their order; each replacement is
+    // A Latest is replaced by the variant of its model, its effort not read:
+    // the others are retained, in their order, and each replacement is
     // pushed.
     let expected = Configuration {
         herdr: other,
-        latest_vector: every_latest()
+        latest_vector: every_latest_but_haiku()
             .into_iter()
-            .filter(|held| !matches!(held, Latest::Haiku(_) | Latest::Sol(_)))
+            .filter(|held| !matches!(held.model, Model::Sol(_)))
             .chain([replacement, sol])
             .collect(),
     };
@@ -474,8 +511,7 @@ fn configure_latest_replaces_the_one_of_its_model_and_is_kept_in_the_file() {
     assert_eq!(
         ConfigurationFile::in_state(&state)
             .read()
-            .expect("the file")
-            .configuration(),
+            .expect("the file"),
         expected
     );
     let _ = std::fs::remove_dir_all(state);

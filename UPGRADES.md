@@ -1,5 +1,35 @@
 # Upgrades
 
+## 0.2.0 — the repin of 82n3: Capsule Nexus 1.3.0
+
+**The pins move the wire; move all peers together.** The tests take Capsule Nexus
+1.3.0 (`519029f`), which greets differently from 1.2.5 (the file's format
+does not move, so no upgrade of a Matrix file is involved).
+
+- **Greetings.** Public `3201765465725208255` becomes `1933157206963538476`;
+  meta `-5205579676146819623` becomes `-1905296531735238087` (each the
+  `<Input as Greeting>::GREETING` of the 1.3.0 contract). The 1.2.5 pair joins
+  the predecessors the test refuses.
+- **Pins.** ethos-zero 52.0.1 (E, `ffd49c2`) is taken through the Capsule's own
+  build; signal 18.0.0 (S, `1ba7c85`); nexus 0.18.0, nexus-exchange 0.12.0 and
+  nexus-serving 0.13.0 (N, `b066d9d`); translator-client 0.10.0,
+  translator-contract 0.7.0 and translator-serving 0.15.1 at `a889e54`, the
+  translator root (`translator` 0.14.0) at `6c878ba`, the revision they name;
+  tokio 1.54.2; harness-nexus-library 1.1.0 (`66a018e`); `message` 0.2.0 and
+  `loom` 1.3.0 from signal-message-nexus `865d0e4`, in place of message-nexus
+  `78a777c`.
+- **The tests follow the rules.** `tests/contract.rs` reads
+  `<X as Greeting>::GREETING` and `<X as Contracted>::CONTRACT_DIGEST` in place
+  of the per-file `DIGEST` constants, which are gone: the first test now
+  recomputes each `Input`'s and `Output`'s digest from its declaration digest
+  and the digests of the types it imports, and the greeting from the two, and a
+  new test pins the Matrix `Configuration`'s own digest
+  (`5748657824762717695`). The meta contract no longer composes the public
+  one, only its `Set`. `tests/translating.rs` bounds its stub Nexus's call by
+  `Greeting` in place of `Contracted`. `tests/herdr.rs` and `tests/daemon.rs`
+  name the emission structs `WorkspaceCreate`, `PaneReport`, `AgentStart`,
+  `AgentPrompt`, `SendKeys`, `PaneClose` and `AgentList`, in place of `…_Data`.
+
 ## 0.1.5 — ready for Capsule Nexus 1.2.5
 
 The tests are made ready for Capsule Nexus 1.2.5, a revision of 1.2.4 that

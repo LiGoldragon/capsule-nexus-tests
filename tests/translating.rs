@@ -7,7 +7,7 @@ use shared_translator::placement::Place;
 use shared_translator::{
     FrameCapacity, FrameReading, FrameWriting, Restorable, Signal, Signalizable,
 };
-use signal::{Contracted, Delivery, Dispatch};
+use signal::{Delivery, Dispatch, Greeting};
 use std::os::unix::net::UnixListener;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -54,7 +54,7 @@ impl Fixture {
         answer: impl FnOnce(Call) -> Response + Send + 'static,
     ) -> std::thread::JoinHandle<()>
     where
-        Call: Contracted + rkyv::Archive + Send + 'static,
+        Call: Greeting + rkyv::Archive + Send + 'static,
         Signal<Dispatch<Call>>: Restorable<Dispatch<Call>>,
         Response: rkyv::Archive + Send + 'static,
         Delivery<Response>: Signalizable,

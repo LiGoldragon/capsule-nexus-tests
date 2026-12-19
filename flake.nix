@@ -1,5 +1,5 @@
 {
-  description = "Capsule Nexus tests — the tests of Capsule Nexus 1.2.5, apart from its code";
+  description = "Capsule Nexus tests — the tests of Capsule Nexus 1.3.0, apart from its code";
 
   inputs = {
     base.url = "github:LiGoldragon/build-base";

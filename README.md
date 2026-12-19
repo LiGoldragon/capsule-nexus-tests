@@ -1,17 +1,19 @@
 # Capsule Nexus tests
 
 The tests of the [Capsule Nexus](https://github.com/LiGoldragon/capsule-nexus)
-1.2.5, apart from its code. They run through the public surface of its crates
+1.3.0, apart from its code. They run through the public surface of its crates
 (`capsule-contract`, `capsule-nexus-wire`, `capsule-nexus-daemon`,
 `capsule-nexus-translator`), taken by git at the one rev the workspace pins,
 and through the Capsule package built from that same rev. The `Message` and
 the `ThreadName` are the crates `message` and `loom` of
-[message-nexus](https://github.com/LiGoldragon/message-nexus), at the rev the
-capsule repository pins (`78a777c`).
+[signal-message-nexus](https://github.com/LiGoldragon/signal-message-nexus)
+(`message` 0.2.0 and `loom` 1.3.0), at the rev the capsule repository pins
+(`865d0e4`).
 
-The pin is `e536d5da838f36237e008fcb1711781c2ae73c99` (`e536d5d`), Capsule
-Nexus 1.2.5 (branch `notion-capsule`). Its shared libraries are pinned at the
-revs the capsule repository holds.
+The Capsule is Capsule Nexus 1.3.0, `519029f` on branch `notion-capsule`. Its
+shared libraries are pinned at the revs the capsule repository holds: signal
+18.0.0 (`1ba7c85`), nexus 0.18.0 (`b066d9d`), the translator sub-crates at
+`a889e54` and its root at `6c878ba`, harness-nexus-library 1.1.0 (`66a018e`).
 
 The rev is written once, in the workspace dependencies of `Cargo.toml`: the
 Capsule package is built from this workspace's own `Cargo.nix`, where the
@@ -21,8 +23,9 @@ github:LiGoldragon/build-base#crate2nix -- generate` (`Cargo.nix`).
 
 ## What runs
 
-- `tests/contract.rs`: what each contract's digest covers, and what each
-  socket greets and refuses.
+- `tests/contract.rs`: what each contract's `Contracted` digests cover, the
+  greeting (`<Input as Greeting>::GREETING`, the `Input`'s digest composed with
+  the `Output`'s) each socket bears, and what each refuses.
 - `tests/effort.rs`: the effort words of the contract, each read back, and
   the key Codex reads an effort from.
 - `tests/latests.rs`: the Latests' two lookups, a Model's id by its variant

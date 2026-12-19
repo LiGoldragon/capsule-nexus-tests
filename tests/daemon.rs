@@ -3,9 +3,9 @@
 //! answers from a script, and keeps what it was asked.
 
 use capsule::emission::{
-    AgentList_Data, AgentPrompt_Data, AgentStart_Data, Closing_Data, Creating_Data, Emission,
-    Listing_Data, Outcome, PaneClose_Data, PaneReport_Data, Pressing_Data, Prompting_Data,
-    Reporting_Data, Starting_Data, WorkspaceCreate_Data,
+    AgentList, AgentPrompt, AgentStart, Closing_Data, Creating_Data, Emission, Listing_Data,
+    Outcome, PaneClose, PaneReport, Pressing_Data, Prompting_Data, Reporting_Data, Starting_Data,
+    WorkspaceCreate,
 };
 use capsule::matrix::Configuration;
 use capsule::meta::Answerable as MetaAnswerable;
@@ -182,7 +182,7 @@ fn closed() -> Result<Outcome, Unobserved> {
 }
 
 fn close_of(identity: &str) -> Emission {
-    Emission::PaneClose(PaneClose_Data {
+    Emission::PaneClose(PaneClose {
         herdr: herdr(),
         pane: pane(identity),
     })
@@ -206,18 +206,18 @@ fn start_emits_three_emissions_and_answers_the_pane() {
     assert_eq!(
         *asked,
         vec![
-            Emission::WorkspaceCreate(WorkspaceCreate_Data {
+            Emission::WorkspaceCreate(WorkspaceCreate {
                 herdr: herdr(),
                 session: Session("main".into()),
                 directory: Directory("/work".into()),
                 thread_name: thread_name(),
             }),
-            Emission::PaneReport(PaneReport_Data {
+            Emission::PaneReport(PaneReport {
                 herdr: herdr(),
                 pane: pane("w:p"),
                 thread_name: thread_name(),
             }),
-            Emission::AgentStart(AgentStart_Data {
+            Emission::AgentStart(AgentStart {
                 herdr: herdr(),
                 pane: pane("w:p"),
                 harness: Harness::Claude,
@@ -422,7 +422,7 @@ fn prompt_and_press_carry_their_emission_and_their_refusal() {
     // The Message is handed to the translator whole, unworked.
     assert_eq!(
         scripted.asked.lock().unwrap()[0],
-        Emission::AgentPrompt(AgentPrompt_Data {
+        Emission::AgentPrompt(AgentPrompt {
             herdr: herdr(),
             pane: pane("w:p"),
             message,
@@ -459,7 +459,7 @@ fn list_answers_what_the_translator_lists_and_may_be_refused() {
     );
     assert_eq!(
         scripted.asked.lock().unwrap()[0],
-        Emission::AgentList(AgentList_Data {
+        Emission::AgentList(AgentList {
             herdr: herdr(),
             session: Session("main".into()),
         })

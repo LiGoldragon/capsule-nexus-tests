@@ -5,9 +5,9 @@
 //! outlasts its Milliseconds: the last four have no outcome.
 
 use capsule::emission::{
-    AgentList_Data, AgentPrompt_Data, AgentStart_Data, Closing_Data, Creating_Data, Emission,
-    Listing_Data, Outcome, PaneClose_Data, PaneReport_Data, Pressing_Data, Prompting_Data,
-    Reporting_Data, SendKeys_Data, Starting_Data, WorkspaceCreate_Data,
+    AgentList, AgentPrompt, AgentStart, Closing_Data, Creating_Data, Emission, Listing_Data,
+    Outcome, PaneClose, PaneReport, Pressing_Data, Prompting_Data, Reporting_Data, SendKeys,
+    Starting_Data, WorkspaceCreate,
 };
 use capsule::signal::{
     Directory, Harness, Herdr, Key, Known, Milliseconds, Model, ModelId, Pane, PaneId, Program,
@@ -138,8 +138,8 @@ fn words(arguments: &[&str]) -> Vec<String> {
 
 const WORKSPACE_CREATED: &str = r#"{"id":"cli:workspace:create","result":{"type":"workspace_created","workspace":{},"tab":{},"root_pane":{"pane_id":"w:p","terminal_id":"t","workspace_id":"w","tab_id":"tab","focused":false,"agent_status":"unknown","revision":1}}}"#;
 
-fn workspace_create(fixture: &Fixture) -> WorkspaceCreate_Data {
-    WorkspaceCreate_Data {
+fn workspace_create(fixture: &Fixture) -> WorkspaceCreate {
+    WorkspaceCreate {
         herdr: fixture.herdr(),
         session: Session("main".into()),
         directory: Directory("/work".into()),
@@ -173,7 +173,7 @@ fn a_workspace_is_created_without_focus_and_its_root_pane_is_the_pane_created() 
 #[test]
 fn a_pane_reports_its_threads_name_as_the_agent_it_displays() {
     let fixture = Fixture::answering(r#"{"id":"cli:pane:report-metadata","result":{"type":"ok"}}"#);
-    let emission = PaneReport_Data {
+    let emission = PaneReport {
         herdr: fixture.herdr(),
         pane: pane("w:p"),
         thread_name: thread_name(),
@@ -201,8 +201,8 @@ fn agent_start(
     model: Model,
     pane_id: &str,
     launch_option: Option<Launch>,
-) -> AgentStart_Data {
-    AgentStart_Data {
+) -> AgentStart {
+    AgentStart {
         herdr: fixture.herdr(),
         pane: pane(pane_id),
         harness,
@@ -221,7 +221,7 @@ fn haiku() -> Model {
 #[test]
 fn an_agent_is_started_under_its_kind_its_model_its_effort_and_its_pane_with_the_model_id() {
     let fixture = Fixture::answering(AGENT_STARTED);
-    let emission = AgentStart_Data {
+    let emission = AgentStart {
         model_id: ModelId("claude-haiku-5-5".into()),
         ..agent_start(&fixture, Harness::Claude, haiku(), "w1:p1", None)
     };
@@ -250,7 +250,7 @@ fn an_agent_is_started_under_its_kind_its_model_its_effort_and_its_pane_with_the
 #[test]
 fn a_codex_agent_takes_its_effort_as_a_configuration_override() {
     let fixture = Fixture::answering(AGENT_STARTED);
-    let emission = AgentStart_Data {
+    let emission = AgentStart {
         model_id: ModelId("gpt-6.4-astra".into()),
         ..agent_start(
             &fixture,
@@ -426,7 +426,7 @@ fn a_codex_start_that_begins_a_session_is_rejected_unadmitted_and_runs_no_herdr(
 fn a_prompt_carries_its_message_written_as_its_datom() {
     let fixture =
         Fixture::answering(r#"{"id":"cli:agent:prompt","result":{"type":"agent_prompted"}}"#);
-    let emission = AgentPrompt_Data {
+    let emission = AgentPrompt {
         herdr: fixture.herdr(),
         pane: pane("w:p"),
         message: Message::Notice(letter("The fix is landed.")),
@@ -466,7 +466,7 @@ fn a_prompt_carries_its_message_written_as_its_datom() {
             written("Result", "It is landed."),
         ),
     ] {
-        AgentPrompt_Data {
+        AgentPrompt {
             message,
             ..emission.clone()
         }
@@ -479,7 +479,7 @@ fn a_prompt_carries_its_message_written_as_its_datom() {
 #[test]
 fn each_key_is_pressed_under_herdrs_name_for_it() {
     let fixture = Fixture::answering(r#"{"id":"cli:pane:send-keys","result":{"type":"ok"}}"#);
-    let emission = SendKeys_Data {
+    let emission = SendKeys {
         herdr: fixture.herdr(),
         pane: pane("w:p"),
         key_vector: vec![
@@ -513,7 +513,7 @@ fn each_key_is_pressed_under_herdrs_name_for_it() {
 #[test]
 fn a_pane_is_closed_by_its_id() {
     let fixture = Fixture::answering(r#"{"id":"cli:pane:close","result":{"type":"ok"}}"#);
-    let emission = PaneClose_Data {
+    let emission = PaneClose {
         herdr: fixture.herdr(),
         pane: pane("w:p"),
     };
@@ -530,7 +530,7 @@ fn a_listing_keeps_the_agents_that_run_a_harness_the_nexus_knows_and_reads_their
     let fixture = Fixture::answering(
         r#"{"id":"cli:agent:list","result":{"type":"agent_list","agents":[{"name":"claude-haiku-high-w1-p1","agent":"claude","agent_status":"idle","pane_id":"w:1","display_agent":"{ Design Spiritual.Capsule }","interactive_ready":true},{"name":"codex-sol-ultra-w1-p2","agent":"codex","agent_status":"working","pane_id":"w:2","display_agent":""},{"name":"pi-c","agent":"pi","agent_status":"idle","pane_id":"w:3","display_agent":"{ Other }"},{"name":"claude-d","agent":"claude","agent_status":"idle","pane_id":"w:4"},{"name":"none","agent":null,"agent_status":"unknown","pane_id":"w:5"},{"name":"claude-unknown-high-w1-p6","agent":"claude","agent_status":"idle","pane_id":"w:6","display_agent":"not a thread name"},{"name":"codex-haiku-high-w1-p7","agent":"claude","agent_status":"idle","pane_id":"w:7"},{"agent":"claude","agent_status":"idle","pane_id":"w:8"},{"name":"claude-haiku","agent":"claude","agent_status":"idle","pane_id":"w:9"},{"name":"claude-haiku-ultra-w1-p10","agent":"claude","agent_status":"idle","pane_id":"w:10"},{"name":"claude-haiku-fast-w1-p11","agent":"claude","agent_status":"idle","pane_id":"w:11"},{"name":"claude-astra-medium-w1-p12","agent":"codex","agent_status":"idle","pane_id":"w:12","display_agent":"{ Capsule Somatic.Code }"},{"name":"claude-haiku-high","agent":"claude","agent_status":"idle","pane_id":"w:13"}]}}"#,
     );
-    let emission = AgentList_Data {
+    let emission = AgentList {
         herdr: fixture.herdr(),
         session: Session("main".into()),
     };
@@ -608,7 +608,7 @@ fn every_model_with_its_effort_is_read_back_from_the_name_it_was_started_under()
         r#"{{"id":"cli:agent:list","result":{{"type":"agent_list","agents":[{}]}}}}"#,
         listed.join(",")
     ));
-    let emission = AgentList_Data {
+    let emission = AgentList {
         herdr: fixture.herdr(),
         session: Session("main".into()),
     };
@@ -623,7 +623,7 @@ fn a_thread_name_is_read_back_as_the_datom_it_was_given_to_herdr_as() {
     let fixture = Fixture::answering(&format!(
         r#"{{"id":"cli:agent:list","result":{{"type":"agent_list","agents":[{{"name":"claude-haiku-high-w1-p1","agent":"claude","agent_status":"idle","pane_id":"w:1","display_agent":"{label}"}}]}}}}"#
     ));
-    let emission = AgentList_Data {
+    let emission = AgentList {
         herdr: fixture.herdr(),
         session: Session("main".into()),
     };
@@ -645,7 +645,7 @@ fn a_refusal_is_herdrs_exit_status() {
 exit 7"#,
     );
     assert_eq!(
-        PaneClose_Data {
+        PaneClose {
             herdr: fixture.herdr(),
             pane: pane("w:p"),
         }
@@ -657,7 +657,7 @@ exit 7"#,
         Ok(Creating_Data::Uncreated(7))
     );
     assert_eq!(
-        AgentList_Data {
+        AgentList {
             herdr: fixture.herdr(),
             session: Session("main".into()),
         }
@@ -680,7 +680,7 @@ fn a_reply_that_cannot_be_read_is_no_outcome_the_call_may_have_been_made() {
             Err(Unobserved::Unanswered),
             "{reply}"
         );
-        let listing = AgentList_Data {
+        let listing = AgentList {
             herdr: fixture.herdr(),
             session: Session("main".into()),
         };
@@ -694,7 +694,7 @@ fn a_herdr_that_cannot_be_run_is_no_outcome_nothing_was_done() {
         program: Program("/nonexistent/herdr".into()),
         milliseconds: Milliseconds(60_000),
     };
-    let closing = PaneClose_Data {
+    let closing = PaneClose {
         herdr: missing.clone(),
         pane: pane("w:p"),
     };
@@ -702,7 +702,7 @@ fn a_herdr_that_cannot_be_run_is_no_outcome_nothing_was_done() {
         closing.emit(),
         Err(Unobserved::Rejected(Rejection::Unadmitted))
     );
-    let listing = AgentList_Data {
+    let listing = AgentList {
         herdr: missing,
         session: Session("main".into()),
     };
@@ -715,7 +715,7 @@ fn a_herdr_that_cannot_be_run_is_no_outcome_nothing_was_done() {
 #[test]
 fn a_herdr_a_signal_ends_is_no_outcome_the_call_may_have_been_made() {
     let fixture = Fixture::new("kill -9 $$");
-    let closing = PaneClose_Data {
+    let closing = PaneClose {
         herdr: fixture.herdr(),
         pane: pane("w:p"),
     };
@@ -726,12 +726,12 @@ fn a_herdr_a_signal_ends_is_no_outcome_the_call_may_have_been_made() {
 fn a_call_that_outlasts_its_milliseconds_is_stopped_and_unanswered() {
     let fixture = Fixture::new("sleep 30");
     let started = std::time::Instant::now();
-    let closing = PaneClose_Data {
+    let closing = PaneClose {
         herdr: fixture.herdr_within(300),
         pane: pane("w:p"),
     };
     assert_eq!(closing.emit(), Err(Unobserved::Unanswered));
-    let creating = WorkspaceCreate_Data {
+    let creating = WorkspaceCreate {
         herdr: fixture.herdr_within(300),
         ..workspace_create(&fixture)
     };
@@ -743,7 +743,7 @@ fn a_call_that_outlasts_its_milliseconds_is_stopped_and_unanswered() {
 fn a_call_within_its_milliseconds_is_answered() {
     let fixture =
         Fixture::new("sleep 0.2\nprintf '%s' '{\"id\":\"x\",\"result\":{\"type\":\"ok\"}}'");
-    let closing = PaneClose_Data {
+    let closing = PaneClose {
         herdr: fixture.herdr_within(20_000),
         pane: pane("w:p"),
     };
@@ -759,7 +759,7 @@ fn the_emission_enum_dispatches_each_emission_to_its_own_outcome() {
     );
     let fixture = Fixture::answering(r#"{"id":"cli:pane:close","result":{"type":"ok"}}"#);
     assert_eq!(
-        Emission::PaneClose(PaneClose_Data {
+        Emission::PaneClose(PaneClose {
             herdr: fixture.herdr(),
             pane: pane("w:p"),
         })

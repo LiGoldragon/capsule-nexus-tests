@@ -1,0 +1,59 @@
+[package]
+name = "capsule-nexus-tests"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89"
+publish = false
+
+# The tests of Capsule Nexus 1.1.x, run through the public surface of its
+# crates, taken by git at the commit whose behaviour they test. A new capsule
+# commit is tested by repinning that rev in the workspace dependencies below
+# and in the flake's `capsule-nexus` input; the pins of the shared libraries
+# are the ones the capsule repository holds.
+[workspace]
+
+[workspace.dependencies]
+capsule-contract = { git = "https://github.com/LiGoldragon/capsule-nexus", rev = "192feabc1412932546d79d0e552dd50ca9c16db6" }
+capsule-nexus-wire = { git = "https://github.com/LiGoldragon/capsule-nexus", rev = "192feabc1412932546d79d0e552dd50ca9c16db6" }
+capsule-nexus-daemon = { git = "https://github.com/LiGoldragon/capsule-nexus", rev = "192feabc1412932546d79d0e552dd50ca9c16db6" }
+capsule-nexus-translator = { git = "https://github.com/LiGoldragon/capsule-nexus", rev = "192feabc1412932546d79d0e552dd50ca9c16db6" }
+message = { git = "https://github.com/LiGoldragon/capsule-nexus", rev = "192feabc1412932546d79d0e552dd50ca9c16db6" }
+loom = { git = "https://github.com/LiGoldragon/capsule-nexus", rev = "192feabc1412932546d79d0e552dd50ca9c16db6" }
+
+[features]
+default = []
+# The translator's text lanes and the herdr words of the contract.
+text = ["capsule-contract/herdr", "capsule-nexus-translator/text", "dep:translator-client", "dep:translator-contract", "dep:translator-serving"]
+
+[dependencies]
+capsule-contract.workspace = true
+capsule-nexus-wire.workspace = true
+capsule-nexus-daemon.workspace = true
+capsule-nexus-translator.workspace = true
+message.workspace = true
+loom.workspace = true
+harness = { package = "harness-nexus-library", git = "https://github.com/LiGoldragon/harness-nexus-library", rev = "27361f3ccf8345594edf3b77c151d8095f2c6984", default-features = false }
+signal = { git = "https://github.com/LiGoldragon/signal", rev = "f8483cd7f8ad45ccf4067768bc8999a6b3ecfa6f", default-features = false }
+nexus = { git = "https://github.com/LiGoldragon/nexus", rev = "7708f8fd1e6dbea514946018f1b471e186bc4ab0", default-features = false }
+nexus-exchange = { git = "https://github.com/LiGoldragon/nexus", rev = "7708f8fd1e6dbea514946018f1b471e186bc4ab0", default-features = false }
+nexus-serving = { git = "https://github.com/LiGoldragon/nexus", rev = "7708f8fd1e6dbea514946018f1b471e186bc4ab0", default-features = false }
+shared-translator = { package = "translator", git = "https://github.com/LiGoldragon/translator", rev = "ec4980317a06b2d0c2d3430e6d4f9e6dd47c7eb0", default-features = false, features = ["unix"] }
+translator-client = { git = "https://github.com/LiGoldragon/translator", rev = "d59fb486e737f447a98671254df1bc8a7bcdc329", default-features = false, optional = true }
+translator-serving = { git = "https://github.com/LiGoldragon/translator", rev = "d59fb486e737f447a98671254df1bc8a7bcdc329", default-features = false, optional = true }
+translator-contract = { git = "https://github.com/LiGoldragon/translator", rev = "d59fb486e737f447a98671254df1bc8a7bcdc329", default-features = false, optional = true }
+rkyv = { version = "0.8", default-features = false, features = ["std", "bytecheck", "little_endian", "pointer_width_32", "unaligned"] }
+
+[[test]]
+name = "herdr"
+required-features = ["text"]
+
+[[test]]
+name = "translating"
+required-features = ["text"]
+
+[[test]]
+name = "configuration"
+required-features = ["text"]
+
+[lints.rust]
+unsafe_code = "forbid"

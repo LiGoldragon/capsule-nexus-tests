@@ -1,23 +1,23 @@
 # Upgrades
 
-## Capsule Nexus 0.12.0 — the owner in the pane's record
+## 0.1.0 — the tests of Capsule Nexus 1.1.x, in a repository of their own
 
-The regressions follow Capsule Nexus onto its renamed contracts, the
-Emission root and the owner kept in the pane's record (capsule-nexus
-0099cb6). Nothing they pass changes, and the patch still applies.
+The tests move here from capsule-nexus (audit 8), which removes them in 1.1.2.
+They test Capsule Nexus 1.1.x at 192feab, the last capsule commit whose
+behaviour changed; 1.1.2's own commit differs and only removes the tests. A new
+capsule commit is tested by repinning that rev (see the README).
 
-## Capsule Nexus 0.10.0 — the shared layer's 0.3.0
-
-The regressions follow Capsule Nexus onto the nexus crates and the
-translator crates 0.3.0 (capsule-nexus 53984a2). Nothing they pass
-changes: they call the daemon's bodies directly, and the daemon's meta
-socket, now served on its runtime, answers each Configure as before. The
-patch still applies, at new offsets.
-
-## Capsule Nexus 0.9.0 — the shared layer's 0.2.0
-
-The regressions follow Capsule Nexus onto the nexus crates and the
-translator crates 0.2.0 (capsule-nexus 09dc078). Nothing they pass changes:
-they call the daemon's bodies directly and name no place to a CLI, and the
-emitter they replace still answers an `EmissionResult`. The patch still
-applies, at new offsets.
+- The workspace is on the build base, as capsule-nexus is, and takes the
+  capsule crates by git at the pinned rev and the shared libraries at the pins
+  the capsule repository uses.
+- The old approach is gone: no patch is applied to the capsule source, no
+  source copy is made. Every test goes through a crate's public surface or a
+  binary of the package built from the pinned rev; the daemon's unit tests run
+  over its public `Emitter`, with the scripted emitter a local type.
+- The 0.12-era regressions (`tests/daemon.rs` and its patch: readiness
+  ordering behind a patched hook, frame-capacity boundary, duplicate peers,
+  stale List against uncertain Prompt, revoked peer grants) were written
+  against the 0.12 daemon source through that patch. They are replaced, not
+  ported: they are not carried here.
+- The shell checks `paired-relaunch` and `place-preparation` are this flake's
+  checks, and `proof/live-capsule.sh` is the live proof, run by hand.

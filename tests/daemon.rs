@@ -1,279 +1,518 @@
-use super::*;
-use core_meta_capsule_nexus::CoreSet;
-use emission_capsule_nexus::{ExternalOutcome, Herdr, Verb};
-use capsule_nexus_core::generated::memory::PendingCreation;
-use capsule_nexus_core::{Core, ExternalResult, InMemory, Memory};
-use meta_signal_capsule_nexus::{ByteLimit, ConfigurationRefusal, Timeout};
-use shared_translator::{PlaceName, PeerBinding, PeerId, PeerIdentity, Place, ProcessId, Runtime, State as PlaceState, UserId};
-use signal_capsule_nexus::{CreationId, InstanceId, Outcome, Pane, PaneId, Root, Sequence, Session, StorePhase, Workspace};
+//! The Capsule Nexus's bodies, through the public surface of `capsule-nexus-daemon`:
+//! the Matrix answering the public and the meta signal over an emitter that
+//! answers from a script, and keeps what it was asked.
 
-fn unique_place(name: &str) -> (std::path::PathBuf, Place) {
-    let directory = std::env::temp_dir().join(format!(
-        "capsule-nexus-external-{name}-{}",
-        std::process::id()
-    ));
-    std::fs::create_dir(&directory).expect("fixture directory");
-    let text = directory.display().to_string();
-    (directory, Place {
-        place_name: PlaceName(name.into()),
-        runtime: Runtime(text.clone()),
-        state: PlaceState(text),
+use capsule::emission::{
+    AgentList_Data, AgentStart_Data, Closing_Data, Creating_Data, Emission, Listing_Data, Outcome,
+    PaneClose_Data, PaneReport_Data, Pressing_Data, Prompting_Data, Reporting_Data, Starting_Data,
+    WorkspaceCreate_Data,
+};
+use capsule::matrix::Configuration;
+use capsule::meta::Answerable as MetaAnswerable;
+use capsule::meta::Set;
+use capsule::signal::{
+    Answerable, Directory, Harness, Herdr, Input, Key, Known, Latest, Milliseconds, Model, ModelId,
+    Output, Pane, PaneId, Press_Data, Program, Prompt_Data, QuintupleEffort, Session,
+    SextupleEffort, Start_Data,
+};
+use capsule::CompleteConfiguration;
+use capsule_nexus_daemon::{Capsule, Emitter};
+use capsule_nexus_wire::configuration::ConfigurationFile;
+use capsule_nexus_wire::ValidAdmission;
+use harness::{Launch, SessionId};
+use loom::{Aspect, Domain, Faculty, ThreadName};
+use nexus_serving::Unobserved;
+use std::collections::VecDeque;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+/// An emitter that answers from a script and keeps what it was asked.
+struct Scripted {
+    asked: Mutex<Vec<Emission>>,
+    answers: Mutex<VecDeque<Result<Outcome, Unobserved>>>,
+}
+
+impl Scripted {
+    fn answering(answers: Vec<Result<Outcome, Unobserved>>) -> Self {
+        Self {
+            asked: Mutex::new(Vec::new()),
+            answers: Mutex::new(answers.into()),
+        }
+    }
+}
+
+/// The script, handed to the Nexus as its emitter.
+struct ScriptedEmitter(Arc<Scripted>);
+
+impl Emitter for ScriptedEmitter {
+    fn emit(&self, emission: Emission) -> Result<Outcome, Unobserved> {
+        self.0.asked.lock().unwrap().push(emission);
+        self.0
+            .answers
+            .lock()
+            .unwrap()
+            .pop_front()
+            .expect("an answer was scripted for each emission")
+    }
+}
+
+fn admission() -> ValidAdmission {
+    ValidAdmission {
+        deadline: Duration::from_secs(1),
+        frame_capacity: 1 << 20,
+        retry_delay: Duration::from_millis(5),
+    }
+}
+
+fn herdr() -> Herdr {
+    Herdr {
+        program: Program("/example/bin/herdr".into()),
+        milliseconds: Milliseconds(120_000),
+    }
+}
+
+fn thread_name() -> ThreadName {
+    ThreadName {
+        domain: Domain("Test".into()),
+        aspect: Aspect::Spiritual(Faculty("Capsule".into())),
+    }
+}
+
+fn haiku() -> Model {
+    Model::Haiku(QuintupleEffort::High)
+}
+
+/// The Latest of the model, as the one the Latest's own variant is.
+fn latest(model: &Model, id: &str) -> Latest {
+    let id = ModelId(id.into());
+    match model {
+        Model::Fable(_) => Latest::Fable(id),
+        Model::Opus(_) => Latest::Opus(id),
+        Model::Sonnet(_) => Latest::Sonnet(id),
+        Model::Haiku(_) => Latest::Haiku(id),
+        Model::Astra(_) => Latest::Astra(id),
+        Model::Sol(_) => Latest::Sol(id),
+        Model::Luna(_) => Latest::Luna(id),
+        Model::Terra(_) => Latest::Terra(id),
+    }
+}
+
+/// One Latest for every Model, each named by the model's own id.
+fn every_latest() -> Vec<Latest> {
+    capsule::EVERY_MODEL
+        .iter()
+        .map(|model| latest(model, &format!("{model:?}-id")))
+        .collect()
+}
+
+fn directory(label: &str) -> std::path::PathBuf {
+    let path = std::env::temp_dir().join(format!("capsule-daemon-{label}-{}", std::process::id()));
+    std::fs::create_dir_all(&path).expect("test directory");
+    path
+}
+
+fn nexus(
+    label: &str,
+    latest_vector: Vec<Latest>,
+    answers: Vec<Result<Outcome, Unobserved>>,
+) -> (Capsule<ScriptedEmitter>, Arc<Scripted>, std::path::PathBuf) {
+    let scripted = Arc::new(Scripted::answering(answers));
+    let state = directory(label);
+    let mut every = every_latest();
+    every.extend(latest_vector);
+    let capsule = Capsule::new(
+        CompleteConfiguration::of(&Configuration {
+            herdr: herdr(),
+            latest_vector: every,
+        })
+        .expect("one Latest for every Model"),
+        ConfigurationFile::in_state(&state),
+        ScriptedEmitter(Arc::clone(&scripted)),
+        admission(),
+    );
+    (capsule, scripted, state)
+}
+
+fn pane(identity: &str) -> Pane {
+    Pane {
+        session: Session("main".into()),
+        pane_id: PaneId(identity.into()),
+    }
+}
+
+fn start() -> Start_Data {
+    Start_Data {
+        session: Session("main".into()),
+        thread_name: thread_name(),
+        harness: Harness::Claude,
+        model: haiku(),
+        directory: Directory("/work".into()),
+        launch_option: None,
+    }
+}
+
+fn created(identity: &str) -> Result<Outcome, Unobserved> {
+    Ok(Outcome::Creating(Creating_Data::Created(pane(identity))))
+}
+
+fn reported() -> Result<Outcome, Unobserved> {
+    Ok(Outcome::Reporting(Reporting_Data::Reported))
+}
+
+fn started() -> Result<Outcome, Unobserved> {
+    Ok(Outcome::Starting(Starting_Data::Started))
+}
+
+fn known(identity: &str, model: Option<Model>) -> Known {
+    Known {
+        pane: pane(identity),
+        harness: Harness::Claude,
+        thread_name_option: Some(thread_name()),
+        model_option: model,
+    }
+}
+
+fn closed() -> Result<Outcome, Unobserved> {
+    Ok(Outcome::Closing(Closing_Data::Closed))
+}
+
+fn close_of(identity: &str) -> Emission {
+    Emission::PaneClose(PaneClose_Data {
+        herdr: herdr(),
+        pane: pane(identity),
     })
 }
 
-fn current_identity() -> PeerIdentity {
-    PeerIdentity {
-        user_id: UserId(i64::from(nix::unistd::getuid().as_raw())),
-        process_id: ProcessId(i64::from(std::process::id())),
-    }
-}
-
-fn configure_until_final(bootstrap: &Bootstrap) {
-    for setting in [
-        CoreSet::StartTimeout(Timeout(1_000)),
-        CoreSet::Polling(Timeout(1_000)),
-        CoreSet::FrameCapacity(ByteLimit(65_536)),
-        CoreSet::TransportTimeout(Timeout(1_000)),
-    ] {
-        assert!(matches!(bootstrap.configure(setting), core_meta_capsule_nexus::Output::Configured(_)));
-    }
-}
-
 #[test]
-fn accepted_public_connection_always_has_ready_snapshot() {
-    let (directory, place) = unique_place("ready");
-    let bootstrap = Arc::new(Bootstrap::bind(
-        &place,
-        capsule_nexus_wire::ValidAdmission {
-            deadline: Duration::from_secs(1),
-            frame_capacity: 65_536,
-            retry_delay: Duration::from_millis(1),
-        },
-        current_identity(),
-    ).expect("bootstrap"));
-    configure_until_final(&bootstrap);
-    let accepting = {
-        let bootstrap = Arc::clone(&bootstrap);
-        std::thread::spawn(move || {
-            let _accepted = bootstrap.accept_public().expect("accepted public caller");
-            bootstrap.snapshot().is_some()
-        })
-    };
-    let connecting = {
-        let path = bootstrap.paths().public.clone();
-        std::thread::spawn(move || loop {
-            match std::os::unix::net::UnixStream::connect(&path) {
-                Ok(stream) => return stream,
-                Err(_) => std::thread::yield_now(),
-            }
-        })
-    };
-    assert!(matches!(
-        bootstrap.configure(CoreSet::SubscriberCapacity(8)),
-        core_meta_capsule_nexus::Output::Configured(_)
-    ));
-    assert!(accepting.join().expect("accept thread"));
-    let stream = connecting.join().expect("connect thread");
-    drop(stream);
-    drop(bootstrap);
-    std::fs::remove_dir(directory).expect("fixture cleanup");
-}
-
-#[test]
-fn frame_capacity_refusal_preserves_the_prior_setting() {
-    let store = ConfigurationStore::default();
-    assert!(matches!(
-        store.configure(CoreSet::FrameCapacity(ByteLimit(capsule_nexus_wire::frame::HEADER_BYTES as i64)), || Ok(())),
-        core_meta_capsule_nexus::Output::Configured(_)
-    ));
-    let before = store.partial.read().expect("partial").frame_capacity_bytes;
-    assert!(matches!(
-        store.configure(CoreSet::FrameCapacity(ByteLimit(capsule_nexus_wire::frame::HEADER_BYTES as i64 - 1)), || Ok(())),
-        core_meta_capsule_nexus::Output::ConfigureRefused(ConfigurationRefusal::Invalid(_))
-    ));
-    assert_eq!(store.partial.read().expect("partial").frame_capacity_bytes, before);
-}
-
-fn creation_id(sequence: i64) -> CreationId {
-    CreationId { instance_id: InstanceId("external".into()), sequence: Sequence(sequence) }
-}
-
-fn workspace(root: &str) -> Workspace {
-    Workspace { session: Session("external".into()), root: Root(root.into()), variable_vector: Vec::new() }
-}
-
-#[test]
-fn duplicate_created_pane_preserves_owner_and_pending_fact() {
-    let pane = Pane { session: Session("external".into()), pane_id: PaneId("same".into()) };
-    let mut core = Core::new(InMemory::default());
-    core.prepare_creation(PendingCreation { creation_id: creation_id(1), principal: shared_translator::Principal::Login(UserId(1)), workspace: workspace("/first") }).unwrap();
-    assert_eq!(core.create(creation_id(1), ExternalResult::Succeeded(pane.clone())), Outcome::Created(pane.clone()));
-    core.prepare_creation(PendingCreation { creation_id: creation_id(2), principal: shared_translator::Principal::Login(UserId(2)), workspace: workspace("/second") }).unwrap();
-    assert!(matches!(core.create(creation_id(2), ExternalResult::Succeeded(pane.clone())), Outcome::StoreRefused(ref refusal) if matches!(refusal.store_phase, StorePhase::Observed(_))));
-    assert_eq!(core.memory().owned(&pane).unwrap().unwrap().workspace.root, Root("/first".into()));
-    assert!(core.memory().pending(&creation_id(2)).unwrap().is_some());
-}
-
-#[test]
-fn delayed_prompt_grant_is_refused_after_remove_and_rebind() {
-    let store = ConfigurationStore::default();
-    let caller = capsule_nexus_wire::frame::peer_caller(&std::os::unix::net::UnixStream::pair().unwrap().0).unwrap();
-    let identity = PeerIdentity { user_id: caller.user_id.clone(), process_id: caller.process_id.clone() };
-    let first = PeerBinding { peer_id: PeerId("first".into()), peer_identity: identity.clone() };
-    assert!(matches!(store.configure(CoreSet::Peer(first.clone()), || Ok(())), core_meta_capsule_nexus::Output::Configured(_)));
-    let (_, generation) = store.peer_for(&caller).expect("accepted grant");
-    assert!(store.peer_grant_is_current(&caller, &first.peer_id, generation));
-    let second = PeerBinding { peer_id: PeerId("second".into()), peer_identity: identity };
-    assert!(matches!(store.configure(CoreSet::Peer(second), || Ok(())), core_meta_capsule_nexus::Output::ConfigureRefused(ConfigurationRefusal::Invalid(_))));
-    assert!(matches!(store.configure(CoreSet::RemovePeer(first.peer_id.clone()), || Ok(())), core_meta_capsule_nexus::Output::Configured(_)));
-    assert!(!store.peer_grant_is_current(&caller, &first.peer_id, generation));
-    assert!(matches!(store.configure(CoreSet::Peer(first.clone()), || Ok(())), core_meta_capsule_nexus::Output::Configured(_)));
-    let (_, rebound_generation) = store.peer_for(&caller).expect("rebound grant");
-    assert_ne!(generation, rebound_generation);
-    assert!(!store.peer_grant_is_current(&caller, &first.peer_id, generation));
-    assert!(store.peer_grant_is_current(&caller, &first.peer_id, rebound_generation));
-}
-
-struct StaleListEmitter {
-    pane: Pane,
-    list_started: std::sync::mpsc::Sender<()>,
-    release_list: std::sync::Mutex<std::sync::mpsc::Receiver<()>>,
-}
-
-fn pane_listing(pane: &Pane) -> emission_capsule_nexus::PaneListing {
-    emission_capsule_nexus::PaneListing { pane: pane.clone(), terminal_id: emission_capsule_nexus::TerminalId("terminal".into()), workspace_id: emission_capsule_nexus::WorkspaceId("workspace".into()), tab_id: emission_capsule_nexus::TabId("tab".into()) }
-}
-
-fn agent_listing(pane: &Pane, state: signal_capsule_nexus::State) -> emission_capsule_nexus::AgentListing {
-    emission_capsule_nexus::AgentListing { pane: pane.clone(), terminal_id: emission_capsule_nexus::TerminalId("terminal".into()), workspace_id: emission_capsule_nexus::WorkspaceId("workspace".into()), tab_id: emission_capsule_nexus::TabId("tab".into()), state }
-}
-
-impl ExternalEmitter for StaleListEmitter {
-    fn emit(&self, _configuration: &ReadyCoreConfiguration, herdr: Herdr) -> EmissionResult {
-        EmissionResult::External(match herdr.verb {
-            Verb::WorkspaceCreate(_) => ExternalOutcome::Created(self.pane.clone()),
-            Verb::AgentStart(_) => ExternalOutcome::Started(signal_capsule_nexus::State::Busy),
-            Verb::AgentPrompt(_) => ExternalOutcome::Uncertain,
-            Verb::PaneList => {
-                self.list_started.send(()).unwrap();
-                self.release_list.lock().unwrap().recv().unwrap();
-                ExternalOutcome::Panes(vec![pane_listing(&self.pane)])
-            }
-            Verb::AgentList => ExternalOutcome::Agents(vec![agent_listing(&self.pane, signal_capsule_nexus::State::Open)]),
-            _ => ExternalOutcome::Done,
-        })
-    }
-}
-
-fn test_configuration() -> Arc<ReadyCoreConfiguration> {
-    Arc::new(ReadyCoreConfiguration { polling: Duration::from_millis(10), start_timeout: Duration::from_millis(20), frame_capacity_bytes: 4096, transport_timeout: Duration::from_millis(30) })
-}
-
-fn dispatch_for_test(
-    dispatcher: &Dispatcher,
-    query: signal_capsule_nexus::Input,
-    configuration: Arc<ReadyCoreConfiguration>,
-) -> signal_capsule_nexus::Output {
-    let principal = shared_translator::Principal::Login(current_identity().user_id);
-    match dispatcher.dispatch_as(principal, query, configuration) {
-        signal_capsule_nexus::Answer::Once(response) => response,
-        signal_capsule_nexus::Answer::Subscribed(_) => panic!("one-shot regression dispatched a subscription"),
-    }
-}
-
-#[test]
-fn stale_list_cannot_overwrite_uncertain_prompt_state() {
-    use signal_capsule_nexus::{AgentKind, AgentName, Attempt, Command, Executable, Label, Program, Prompt_Data, Input, Start_Data, Text};
-    let pane = Pane { session: Session("attempt-race".into()), pane_id: PaneId("pane".into()) };
-    let (started_tx, started_rx) = std::sync::mpsc::channel();
-    let (release_tx, release_rx) = std::sync::mpsc::channel();
-    let emitter = Arc::new(StaleListEmitter { pane: pane.clone(), list_started: started_tx, release_list: std::sync::Mutex::new(release_rx) });
-    let (directory, place) = unique_place("stale");
-    let paths = SocketPaths::from(&place);
-    let configuration_store = Arc::new(ConfigurationStore::default());
-    *configuration_store.current.write().unwrap() = Some(test_configuration());
-    let runtime = tokio::runtime::Runtime::new().expect("runtime");
-    let mut dispatcher = Dispatcher::new(&paths, configuration_store, InstanceId("external-stale-list".into()), runtime.handle().clone());
-    dispatcher.emitter = emitter;
-    let dispatcher = Arc::new(dispatcher);
-    let configuration = test_configuration();
-    assert!(matches!(dispatch_for_test(&dispatcher, Input::Create(workspace("/tmp")), Arc::clone(&configuration)), signal_capsule_nexus::Output::Created(Outcome::Created(_))));
-    assert!(matches!(dispatch_for_test(&dispatcher, Input::Start(Start_Data { pane: pane.clone(), command: Command { agent_name: AgentName("probe".into()), agent_kind: AgentKind::Codex, executable: Executable::Explicit(Program("/bin/true".into())), string_vector: Vec::new() }, label: Label("flow".into()) }), Arc::clone(&configuration)), signal_capsule_nexus::Output::Started(Outcome::Done)));
-    let listing = { let dispatcher=Arc::clone(&dispatcher); let configuration=Arc::clone(&configuration); let session=pane.session.clone(); std::thread::spawn(move || dispatch_for_test(&dispatcher, Input::List(session), configuration)) };
-    started_rx.recv().unwrap();
-    assert!(matches!(dispatch_for_test(&dispatcher, Input::Prompt(Prompt_Data { pane: pane.clone(), text: Text("hello".into()) }), configuration), signal_capsule_nexus::Output::Prompted(Outcome::Uncertain)));
-    release_tx.send(()).unwrap();
-    let signal_capsule_nexus::Output::Listed(Outcome::Listed(known)) = listing.join().unwrap() else { panic!("complete list") };
-    assert_eq!(known[0].state, signal_capsule_nexus::State::Busy);
-    assert_eq!(known[0].attempt, Attempt::Uncertain);
-    drop(dispatcher);
-    std::fs::remove_dir(directory).unwrap();
-}
-
-#[test]
-fn concurrent_configure_responses_do_not_lose_an_applied_setting() {
-    let store = Arc::new(ConfigurationStore::default());
-    for setting in [
-        CoreSet::StartTimeout(Timeout(1_000)),
-        CoreSet::Polling(Timeout(1_000)),
-        CoreSet::FrameCapacity(ByteLimit(65_536)),
-        CoreSet::TransportTimeout(Timeout(1_000)),
-    ] {
-        assert!(matches!(
-            store.configure(setting, || Ok(())),
-            core_meta_capsule_nexus::Output::Configured(_)
-        ));
-    }
-
-    let (binding_tx, binding_rx) = std::sync::mpsc::channel();
-    let (release_tx, release_rx) = std::sync::mpsc::channel();
-    let final_setting = {
-        let store = Arc::clone(&store);
-        std::thread::spawn(move || {
-            store.configure(CoreSet::SubscriberCapacity(8), || {
-                binding_tx.send(()).expect("binding entered");
-                release_rx.recv().expect("release binding");
-                Ok(())
-            })
-        })
-    };
-    binding_rx.recv().expect("final setting reached binding");
-    let (second_started_tx, second_started_rx) = std::sync::mpsc::channel();
-    let second_setting = {
-        let store = Arc::clone(&store);
-        std::thread::spawn(move || {
-            second_started_tx.send(()).expect("second setting started");
-            store.configure(CoreSet::Polling(Timeout(2_000)), || Ok(()))
-        })
-    };
-    second_started_rx.recv().expect("second setting attempted");
-    std::thread::sleep(Duration::from_millis(50));
-    release_tx.send(()).expect("release final setting");
-    assert!(matches!(
-        final_setting.join().expect("final setting thread"),
-        core_meta_capsule_nexus::Output::Configured(_)
-    ));
-    assert!(matches!(
-        second_setting.join().expect("second setting thread"),
-        core_meta_capsule_nexus::Output::Configured(_)
-    ));
+fn start_emits_three_emissions_and_answers_the_pane() {
+    let (capsule, scripted, state) = nexus(
+        "start",
+        vec![latest(&haiku(), "claude-haiku-5-5")],
+        vec![created("w:p"), reported(), started()],
+    );
+    let begun = Launch::Begin(SessionId("one".into()));
+    let answer = Input::Start(Start_Data {
+        launch_option: Some(begun.clone()),
+        ..start()
+    })
+    .answer(&capsule);
+    assert_eq!(answer, Output::Started(pane("w:p")));
+    let asked = scripted.asked.lock().unwrap();
     assert_eq!(
-        store.partial.read().expect("partial configuration").polling,
-        Some(Duration::from_secs(2))
+        *asked,
+        vec![
+            Emission::WorkspaceCreate(WorkspaceCreate_Data {
+                herdr: herdr(),
+                session: Session("main".into()),
+                directory: Directory("/work".into()),
+                thread_name: thread_name(),
+            }),
+            Emission::PaneReport(PaneReport_Data {
+                herdr: herdr(),
+                pane: pane("w:p"),
+                thread_name: thread_name(),
+            }),
+            Emission::AgentStart(AgentStart_Data {
+                herdr: herdr(),
+                pane: pane("w:p"),
+                harness: Harness::Claude,
+                model: haiku(),
+                model_id: ModelId("claude-haiku-5-5".into()),
+                launch_option: Some(begun),
+            }),
+        ]
+    );
+    let _ = std::fs::remove_dir_all(state);
+}
+
+#[test]
+fn a_codex_start_that_names_a_session_to_begin_is_unlaunchable_and_emits_nothing() {
+    let (capsule, scripted, state) = nexus(
+        "unlaunchable",
+        vec![latest(&haiku(), "claude-haiku-5-5")],
+        vec![],
+    );
+    let answer = Input::Start(Start_Data {
+        harness: Harness::Codex,
+        launch_option: Some(Launch::Begin(SessionId("one".into()))),
+        ..start()
+    })
+    .answer(&capsule);
+    assert_eq!(answer, Output::Unlaunchable);
+    assert!(scripted.asked.lock().unwrap().is_empty());
+    let _ = std::fs::remove_dir_all(state);
+}
+
+#[test]
+fn a_start_refused_at_the_report_closes_the_pane_it_made_and_answers_unstarted() {
+    let (capsule, scripted, state) = nexus(
+        "refused-report",
+        vec![latest(&haiku(), "claude-haiku-5-5")],
+        vec![
+            created("w:p"),
+            Ok(Outcome::Reporting(Reporting_Data::Unreported(7))),
+            Ok(Outcome::Closing(Closing_Data::Unclosed(9))),
+        ],
+    );
+    assert_eq!(Input::Start(start()).answer(&capsule), Output::Unstarted(7));
+    let asked = scripted.asked.lock().unwrap();
+    assert_eq!(asked.len(), 3);
+    assert_eq!(asked[2], close_of("w:p"));
+    let _ = std::fs::remove_dir_all(state);
+}
+
+#[test]
+fn a_start_refused_at_the_agent_closes_the_pane_it_made_and_answers_unstarted() {
+    let (capsule, scripted, state) = nexus(
+        "refused-agent",
+        vec![latest(&haiku(), "claude-haiku-5-5")],
+        vec![
+            created("w:p"),
+            reported(),
+            Ok(Outcome::Starting(Starting_Data::Unstarted(19))),
+            closed(),
+        ],
+    );
+    assert_eq!(
+        Input::Start(start()).answer(&capsule),
+        Output::Unstarted(19)
+    );
+    let asked = scripted.asked.lock().unwrap();
+    assert_eq!(asked.len(), 4);
+    assert_eq!(asked[3], close_of("w:p"));
+    let _ = std::fs::remove_dir_all(state);
+}
+
+#[test]
+fn a_start_unobserved_after_its_pane_was_made_closes_the_pane() {
+    let (capsule, scripted, state) = nexus(
+        "unobserved-after",
+        vec![latest(&haiku(), "claude-haiku-5-5")],
+        vec![created("w:p"), Err(Unobserved::Unanswered), closed()],
+    );
+    assert_eq!(
+        Input::Start(start()).answer(&capsule),
+        Output::Unobserved(Unobserved::Unanswered)
+    );
+    let asked = scripted.asked.lock().unwrap();
+    assert_eq!(asked.len(), 3);
+    assert_eq!(asked[2], close_of("w:p"));
+    let _ = std::fs::remove_dir_all(state);
+}
+
+#[test]
+fn a_workspace_refused_leaves_no_pane_to_close() {
+    let (capsule, scripted, state) = nexus(
+        "refused-workspace",
+        vec![latest(&haiku(), "claude-haiku-5-5")],
+        vec![Ok(Outcome::Creating(Creating_Data::Uncreated(3)))],
+    );
+    assert_eq!(Input::Start(start()).answer(&capsule), Output::Unstarted(3));
+    assert_eq!(scripted.asked.lock().unwrap().len(), 1);
+    let _ = std::fs::remove_dir_all(state);
+}
+
+#[test]
+fn a_configuration_without_a_latest_for_every_model_is_refused() {
+    let opus = latest(&Model::Opus(QuintupleEffort::Low), "claude-opus-5-5");
+    assert_eq!(
+        CompleteConfiguration::of(&Configuration {
+            herdr: herdr(),
+            latest_vector: vec![opus],
+        }),
+        Err(capsule::EVERY_MODEL
+            .iter()
+            .filter(|model| !matches!(model, Model::Opus(_)))
+            .cloned()
+            .collect())
     );
 }
 
 #[test]
-fn sockets_are_named_after_the_capsule_nexus() {
-    let names = capsule_nexus_wire::socket_names();
-    assert_eq!(names.public_nexus_socket.0, "capsule.sock");
-    assert_eq!(names.meta_nexus_socket.0, "capsule-meta.sock");
-    assert_eq!(
-        names.public_translator_socket.0,
-        "capsule-translator.sock"
+fn a_start_finds_the_latest_of_its_model_whatever_its_effort() {
+    let (capsule, scripted, state) = nexus(
+        "effort",
+        vec![latest(&haiku(), "claude-haiku-5-5")],
+        vec![created("w:p"), reported(), started()],
+    );
+    let begun = Input::Start(Start_Data {
+        model: Model::Haiku(QuintupleEffort::Max),
+        ..start()
+    })
+    .answer(&capsule);
+    assert_eq!(begun, Output::Started(pane("w:p")));
+    let asked = scripted.asked.lock().unwrap();
+    let Emission::AgentStart(agent) = &asked[2] else {
+        panic!("the third emission starts the agent");
+    };
+    assert_eq!(agent.model, Model::Haiku(QuintupleEffort::Max));
+    assert_eq!(agent.model_id, ModelId("claude-haiku-5-5".into()));
+    let _ = std::fs::remove_dir_all(state);
+}
+
+#[test]
+fn an_emission_the_lane_could_not_complete_is_unobserved() {
+    let (capsule, _scripted, state) = nexus(
+        "unobserved",
+        vec![latest(&haiku(), "claude-haiku-5-5")],
+        vec![Err(Unobserved::Unanswered)],
     );
     assert_eq!(
-        names.meta_translator_socket.0,
-        "capsule-meta-translator.sock"
+        Input::Start(start()).answer(&capsule),
+        Output::Unobserved(Unobserved::Unanswered)
     );
+    let _ = std::fs::remove_dir_all(state);
+}
+
+#[test]
+fn prompt_and_press_carry_their_emission_and_their_refusal() {
+    let (capsule, scripted, state) = nexus(
+        "prompt",
+        vec![],
+        vec![
+            Ok(Outcome::Prompting(Prompting_Data::Prompted)),
+            Ok(Outcome::Prompting(Prompting_Data::Unprompted(3))),
+            Ok(Outcome::Pressing(Pressing_Data::Pressed)),
+            Ok(Outcome::Pressing(Pressing_Data::Unpressed(4))),
+        ],
+    );
+    let prompt = Input::Prompt(Prompt_Data {
+        pane: pane("w:p"),
+        message: message::signal::Message::Notice("The fix is landed.".into()),
+    });
+    assert_eq!(prompt.answer(&capsule), Output::Prompted);
+    assert_eq!(prompt.answer(&capsule), Output::Unprompted(3));
+    let press = Input::Press(Press_Data {
+        pane: pane("w:p"),
+        key_vector: vec![Key::Escape],
+    });
+    assert_eq!(press.answer(&capsule), Output::Pressed);
+    assert_eq!(press.answer(&capsule), Output::Unpressed(4));
+    assert_eq!(scripted.asked.lock().unwrap().len(), 4);
+    let _ = std::fs::remove_dir_all(state);
+}
+
+#[test]
+fn list_answers_what_the_translator_lists_and_may_be_refused() {
+    let listed = vec![known("w:1", Some(haiku())), known("w:3", None)];
+    let (capsule, scripted, state) = nexus(
+        "list",
+        vec![],
+        vec![
+            Ok(Outcome::Listing(Listing_Data::Listed(listed.clone()))),
+            Ok(Outcome::Listing(Listing_Data::Unlisted(2))),
+        ],
+    );
+    assert_eq!(
+        Input::List(Session("main".into())).answer(&capsule),
+        Output::Listed(listed)
+    );
+    assert_eq!(
+        Input::List(Session("main".into())).answer(&capsule),
+        Output::Unlisted(2)
+    );
+    assert_eq!(
+        scripted.asked.lock().unwrap()[0],
+        Emission::AgentList(AgentList_Data {
+            herdr: herdr(),
+            session: Session("main".into()),
+        })
+    );
+    let _ = std::fs::remove_dir_all(state);
+}
+
+#[test]
+fn close_emits_the_close_and_a_refusal_is_its_answer() {
+    let (capsule, scripted, state) = nexus(
+        "close",
+        vec![],
+        vec![
+            Ok(Outcome::Closing(Closing_Data::Unclosed(5))),
+            Ok(Outcome::Closing(Closing_Data::Closed)),
+        ],
+    );
+    assert_eq!(
+        Input::Close(pane("w:p")).answer(&capsule),
+        Output::Unclosed(5)
+    );
+    assert_eq!(Input::Close(pane("w:p")).answer(&capsule), Output::Closed);
+    assert_eq!(scripted.asked.lock().unwrap()[1], close_of("w:p"));
+    let _ = std::fs::remove_dir_all(state);
+}
+
+#[test]
+fn configure_latest_replaces_the_one_of_its_model_and_is_kept_in_the_file() {
+    let (capsule, _scripted, state) = nexus(
+        "configure",
+        vec![latest(&haiku(), "claude-haiku-5-5")],
+        vec![],
+    );
+    let configure = |set: Set| capsule::meta::Input::Configure(set).answer(&capsule);
+    let replacement = latest(&haiku(), "claude-haiku-5-6");
+    assert_eq!(
+        configure(Set::Latest(replacement.clone())),
+        capsule::meta::Output::Configured(Set::Latest(replacement.clone()))
+    );
+    let sol = latest(&Model::Sol(SextupleEffort::Medium), "gpt-6.2-sol");
+    configure(Set::Latest(sol.clone()));
+    let other = Herdr {
+        program: Program("/other/herdr".into()),
+        milliseconds: Milliseconds(5_000),
+    };
+    configure(Set::Herdr(other.clone()));
+    // The others are retained, in their order; each replacement is
+    // pushed.
+    let expected = Configuration {
+        herdr: other,
+        latest_vector: every_latest()
+            .into_iter()
+            .filter(|held| !matches!(held, Latest::Haiku(_) | Latest::Sol(_)))
+            .chain([replacement, sol])
+            .collect(),
+    };
+    assert_eq!(capsule.configuration(), expected);
+    assert_eq!(
+        ConfigurationFile::in_state(&state)
+            .read()
+            .expect("the file")
+            .configuration(),
+        expected
+    );
+    let _ = std::fs::remove_dir_all(state);
+}
+
+#[test]
+fn a_configure_that_cannot_be_written_is_unconfigured_and_changes_nothing() {
+    let (capsule, scripted, state) = nexus(
+        "unconfigured",
+        vec![latest(&haiku(), "claude-haiku-5-5")],
+        vec![created("w:p"), reported(), started()],
+    );
+    let before = capsule.configuration();
+    // The state directory is gone: the file cannot be written.
+    std::fs::remove_dir_all(&state).expect("remove the state directory");
+    let configure = |set: Set| capsule::meta::Input::Configure(set).answer(&capsule);
+    assert_eq!(
+        configure(Set::Latest(latest(&haiku(), "claude-haiku-5-6"))),
+        capsule::meta::Output::Unconfigured
+    );
+    assert_eq!(
+        configure(Set::Herdr(Herdr {
+            program: Program("/other/herdr".into()),
+            milliseconds: Milliseconds(5_000),
+        })),
+        capsule::meta::Output::Unconfigured
+    );
+    assert_eq!(capsule.configuration(), before);
+    // The Matrix still starts a pane with the id and the herdr it had.
+    assert_eq!(
+        Input::Start(start()).answer(&capsule),
+        Output::Started(pane("w:p"))
+    );
+    let asked = scripted.asked.lock().unwrap();
+    let Emission::AgentStart(agent) = &asked[2] else {
+        panic!("the third emission starts the agent");
+    };
+    assert_eq!(agent.herdr, herdr());
+    assert_eq!(agent.model_id, ModelId("claude-haiku-5-5".into()));
 }

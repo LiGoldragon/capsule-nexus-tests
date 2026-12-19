@@ -1,5 +1,25 @@
 # Upgrades
 
+## 0.1.4 — the herdr fixture is written by a process of its own
+
+`tests/herdr.rs` was intermittent (about one run in twenty, any test that ran
+the stub herdr, as `Err(Rejected(Unadmitted))`, herdr could not be run). The
+cause was in the test, not in the code under test: the fixture wrote its script
+through a file the test binary itself held open for writing, and another test
+thread that forked a call in that moment inherited the descriptor until its
+`exec`, so the script, executed meanwhile, was "text file busy" (`ETXTBSY`). The
+earlier close-then-rename did not help, for the inode stayed open for writing
+in the forked child.
+
+- **The fixture.** `Fixture::new` has a `/bin/sh` child write the script and
+  make it executable, and waits for it: no thread of the test binary ever holds
+  the script open for writing. No pin, dependency, Capsule Nexus behaviour or
+  greeting moves.
+- **Pins.** Unchanged: Capsule Nexus 1.2.4 at
+  `e2edf143424337cc974f2da8ff99a016830988f7`, message-nexus `2192306`.
+- **Greetings.** Unchanged: public `3201765465725208255`, meta
+  `-5205579676146819623`.
+
 ## 0.1.3 — the tests of Capsule Nexus 1.2.4
 
 The tests move to Capsule Nexus 1.2.4 (through 1.2.1 to 1.2.3), pinned by git

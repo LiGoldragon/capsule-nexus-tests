@@ -1,11 +1,11 @@
 [package]
 name = "capsule-nexus-tests"
-version = "0.1.4"
+version = "0.1.5"
 edition = "2021"
 rust-version = "1.89"
 publish = false
 
-# The tests of Capsule Nexus 1.2.4, run through the public surface of its
+# The tests of Capsule Nexus 1.2.5, run through the public surface of its
 # crates, taken by git at the commit whose behaviour they test. A new capsule
 # commit is tested by repinning that rev in the workspace dependencies below,
 # the one place it is written: the flake builds the Capsule package from these
@@ -14,14 +14,14 @@ publish = false
 [workspace]
 
 [workspace.dependencies]
-capsule-contract = { git = "https://github.com/LiGoldragon/capsule-nexus", rev = "e2edf143424337cc974f2da8ff99a016830988f7" }
-capsule-nexus-wire = { git = "https://github.com/LiGoldragon/capsule-nexus", rev = "e2edf143424337cc974f2da8ff99a016830988f7" }
-capsule-nexus-daemon = { git = "https://github.com/LiGoldragon/capsule-nexus", rev = "e2edf143424337cc974f2da8ff99a016830988f7" }
-capsule-nexus-translator = { git = "https://github.com/LiGoldragon/capsule-nexus", rev = "e2edf143424337cc974f2da8ff99a016830988f7" }
+capsule-contract = { git = "https://github.com/LiGoldragon/capsule-nexus", rev = "e536d5da838f36237e008fcb1711781c2ae73c99" }
+capsule-nexus-wire = { git = "https://github.com/LiGoldragon/capsule-nexus", rev = "e536d5da838f36237e008fcb1711781c2ae73c99" }
+capsule-nexus-daemon = { git = "https://github.com/LiGoldragon/capsule-nexus", rev = "e536d5da838f36237e008fcb1711781c2ae73c99" }
+capsule-nexus-translator = { git = "https://github.com/LiGoldragon/capsule-nexus", rev = "e536d5da838f36237e008fcb1711781c2ae73c99" }
 # The message contract and the Loom's library, at the message-nexus rev the
 # capsule repository pins.
-message = { git = "https://github.com/LiGoldragon/message-nexus", rev = "2192306ef1e1ab3716307fce382aa509b62f86fa" }
-loom = { git = "https://github.com/LiGoldragon/message-nexus", rev = "2192306ef1e1ab3716307fce382aa509b62f86fa" }
+message = { git = "https://github.com/LiGoldragon/message-nexus", rev = "78a777cc4d7981faf47106f9f1096bc22d6ca41f" }
+loom = { git = "https://github.com/LiGoldragon/message-nexus", rev = "78a777cc4d7981faf47106f9f1096bc22d6ca41f" }
 
 [features]
 default = []

@@ -1,17 +1,17 @@
 # Capsule Nexus tests
 
 The tests of the [Capsule Nexus](https://github.com/LiGoldragon/capsule-nexus)
-1.2.4, apart from its code. They run through the public surface of its crates
+1.2.5, apart from its code. They run through the public surface of its crates
 (`capsule-contract`, `capsule-nexus-wire`, `capsule-nexus-daemon`,
 `capsule-nexus-translator`), taken by git at the one rev the workspace pins,
 and through the Capsule package built from that same rev. The `Message` and
 the `ThreadName` are the crates `message` and `loom` of
 [message-nexus](https://github.com/LiGoldragon/message-nexus), at the rev the
-capsule repository pins (`2192306`).
+capsule repository pins (`78a777c`).
 
-The pin is `e2edf143424337cc974f2da8ff99a016830988f7`, Capsule Nexus 1.2.4
-(branch `notion-capsule`). Its shared libraries are pinned at the revs the
-capsule repository holds.
+The pin is `e536d5da838f36237e008fcb1711781c2ae73c99` (`e536d5d`), Capsule
+Nexus 1.2.5 (branch `notion-capsule`). Its shared libraries are pinned at the
+revs the capsule repository holds.
 
 The rev is written once, in the workspace dependencies of `Cargo.toml`: the
 Capsule package is built from this workspace's own `Cargo.nix`, where the

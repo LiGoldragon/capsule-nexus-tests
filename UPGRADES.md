@@ -1,5 +1,18 @@
 # Upgrades
 
+## 0.1.5 — ready for Capsule Nexus 1.2.5
+
+The tests are made ready for Capsule Nexus 1.2.5, a revision of 1.2.4 that
+moves only its message-nexus pin. `message` and `loom` are repinned to
+message-nexus `78a777cc4d7981faf47106f9f1096bc22d6ca41f` (`78a777c`), in place
+of `2192306`; the crates have the same text at both revs.
+
+- **Pins.** Capsule Nexus `e536d5da838f36237e008fcb1711781c2ae73c99`
+  (`e536d5d`, 1.2.5), in place of `e2edf14` (1.2.4); message-nexus `78a777c`;
+  the other shared libraries as the capsule holds them.
+- **Greetings.** Unchanged: public `3201765465725208255`, meta
+  `-5205579676146819623`.
+
 ## 0.1.4 — the herdr fixture is written by a process of its own
 
 `tests/herdr.rs` was intermittent (about one run in twenty, any test that ran

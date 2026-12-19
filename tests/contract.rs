@@ -31,7 +31,7 @@ fn the_contracts_cover_what_they_import() {
 }
 
 /// The signal comes in nothing wrapped, so each socket greets with the
-/// digest of the signal itself. These two values identify the 1.2.4 wire
+/// digest of the signal itself. These two values identify the 1.2.5 wire
 /// to outside clients.
 #[test]
 fn both_sockets_greet_with_the_signal_itself() {

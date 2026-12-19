@@ -219,13 +219,13 @@ rec {
       };
       "capsule-contract" = rec {
         crateName = "capsule-contract";
-        version = "1.3.0";
+        version = "1.3.1";
         edition = "2021";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/capsule-nexus";
-          rev = "519029f72a8554d7854ae38684fa95af43938f63";
-          sha256 = "0qdq71r0ad392axnd509s4v4rs0xd8m55dxxjiwxyx572mlq0dfk";
+          rev = "f779ba59ffbd5e92edcc5f9bbaa074aa75741685";
+          sha256 = "00xd49cqc4s4m1r6zqjaaf6r7z0gcsa9ps8b7s083k17pw9wlylq";
         };
         libName = "capsule";
         dependencies = [
@@ -309,14 +309,14 @@ rec {
       };
       "capsule-nexus-daemon" = rec {
         crateName = "capsule-nexus-daemon";
-        version = "1.3.0";
+        version = "1.3.1";
         edition = "2021";
         crateBin = [];
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/capsule-nexus";
-          rev = "519029f72a8554d7854ae38684fa95af43938f63";
-          sha256 = "0qdq71r0ad392axnd509s4v4rs0xd8m55dxxjiwxyx572mlq0dfk";
+          rev = "f779ba59ffbd5e92edcc5f9bbaa074aa75741685";
+          sha256 = "00xd49cqc4s4m1r6zqjaaf6r7z0gcsa9ps8b7s083k17pw9wlylq";
         };
         libName = "capsule_nexus_daemon";
         dependencies = [
@@ -366,7 +366,7 @@ rec {
       };
       "capsule-nexus-tests" = rec {
         crateName = "capsule-nexus-tests";
-        version = "0.2.0";
+        version = "0.2.1";
         edition = "2021";
         src = lib.cleanSourceWith { filter = sourceFilter;  src = ./.; };
         libName = "capsule_nexus_tests";
@@ -460,14 +460,14 @@ rec {
       };
       "capsule-nexus-translator" = rec {
         crateName = "capsule-nexus-translator";
-        version = "1.3.0";
+        version = "1.3.1";
         edition = "2021";
         crateBin = [];
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/capsule-nexus";
-          rev = "519029f72a8554d7854ae38684fa95af43938f63";
-          sha256 = "0qdq71r0ad392axnd509s4v4rs0xd8m55dxxjiwxyx572mlq0dfk";
+          rev = "f779ba59ffbd5e92edcc5f9bbaa074aa75741685";
+          sha256 = "00xd49cqc4s4m1r6zqjaaf6r7z0gcsa9ps8b7s083k17pw9wlylq";
         };
         libName = "capsule_nexus_translator";
         dependencies = [
@@ -515,13 +515,13 @@ rec {
       };
       "capsule-nexus-wire" = rec {
         crateName = "capsule-nexus-wire";
-        version = "1.3.0";
+        version = "1.3.1";
         edition = "2021";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/capsule-nexus";
-          rev = "519029f72a8554d7854ae38684fa95af43938f63";
-          sha256 = "0qdq71r0ad392axnd509s4v4rs0xd8m55dxxjiwxyx572mlq0dfk";
+          rev = "f779ba59ffbd5e92edcc5f9bbaa074aa75741685";
+          sha256 = "00xd49cqc4s4m1r6zqjaaf6r7z0gcsa9ps8b7s083k17pw9wlylq";
         };
         libName = "capsule_nexus_wire";
         dependencies = [
@@ -2776,8 +2776,8 @@ rec {
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/translator";
-          rev = "a889e54dfced39c54eada73b3d406d22f8b3ce83";
-          sha256 = "04k71gdh9kdbsy9y385mzqa67vajahcjqrqnza85jscnci3m4xqr";
+          rev = "ff0629ac3d71b6ff54d237e81fb5611dc7382f47";
+          sha256 = "1pldcgyw4brikgxz4j190y6sp252skm2mn907jhf9c20zvbra6zr";
         };
         libName = "translator_client";
         dependencies = [
@@ -2827,8 +2827,8 @@ rec {
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/translator";
-          rev = "a889e54dfced39c54eada73b3d406d22f8b3ce83";
-          sha256 = "04k71gdh9kdbsy9y385mzqa67vajahcjqrqnza85jscnci3m4xqr";
+          rev = "ff0629ac3d71b6ff54d237e81fb5611dc7382f47";
+          sha256 = "1pldcgyw4brikgxz4j190y6sp252skm2mn907jhf9c20zvbra6zr";
         };
         libName = "translator_contract";
         dependencies = [
@@ -2879,13 +2879,13 @@ rec {
       };
       "translator-serving" = rec {
         crateName = "translator-serving";
-        version = "0.15.1";
+        version = "0.15.2";
         edition = "2024";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/translator";
-          rev = "a889e54dfced39c54eada73b3d406d22f8b3ce83";
-          sha256 = "04k71gdh9kdbsy9y385mzqa67vajahcjqrqnza85jscnci3m4xqr";
+          rev = "ff0629ac3d71b6ff54d237e81fb5611dc7382f47";
+          sha256 = "1pldcgyw4brikgxz4j190y6sp252skm2mn907jhf9c20zvbra6zr";
         };
         libName = "translator_serving";
         dependencies = [

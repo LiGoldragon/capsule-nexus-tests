@@ -1,5 +1,15 @@
 # Upgrades
 
+## 0.2.1 — Capsule Nexus 1.3.1, translator `ff0629a`
+
+**A revision: the greetings do not move.** Public `1933157206963538476` and
+meta `-1905296531735238087`, as for 1.3.0.
+
+- **Pins.** Capsule Nexus 1.3.1 (`f779ba5`) in place of 1.3.0 (`519029f`);
+  translator-client 0.10.0, translator-contract 0.7.0 and translator-serving
+  0.15.2 together at `ff0629a` in place of `a889e54` (Direction's oorq), the
+  root still at `6c878ba`.
+
 ## 0.2.0 — the repin of 82n3: Capsule Nexus 1.3.0
 
 **The pins move the wire; move all peers together.** The tests take Capsule Nexus

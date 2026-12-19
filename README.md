@@ -1,7 +1,7 @@
 # Capsule Nexus tests
 
 The tests of the [Capsule Nexus](https://github.com/LiGoldragon/capsule-nexus)
-1.3.0, apart from its code. They run through the public surface of its crates
+1.3.1, apart from its code. They run through the public surface of its crates
 (`capsule-contract`, `capsule-nexus-wire`, `capsule-nexus-daemon`,
 `capsule-nexus-translator`), taken by git at the one rev the workspace pins,
 and through the Capsule package built from that same rev. The `Message` and
@@ -10,10 +10,10 @@ the `ThreadName` are the crates `message` and `loom` of
 (`message` 0.2.0 and `loom` 1.3.0), at the rev the capsule repository pins
 (`865d0e4`).
 
-The Capsule is Capsule Nexus 1.3.0, `519029f` on branch `notion-capsule`. Its
+The Capsule is Capsule Nexus 1.3.1, `f779ba5` on branch `notion-capsule`. Its
 shared libraries are pinned at the revs the capsule repository holds: signal
 18.0.0 (`1ba7c85`), nexus 0.18.0 (`b066d9d`), the translator sub-crates at
-`a889e54` and its root at `6c878ba`, harness-nexus-library 1.1.0 (`66a018e`).
+`ff0629a` and its root at `6c878ba`, harness-nexus-library 1.1.0 (`66a018e`).
 
 The rev is written once, in the workspace dependencies of `Cargo.toml`: the
 Capsule package is built from this workspace's own `Cargo.nix`, where the

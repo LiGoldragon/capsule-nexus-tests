@@ -1,5 +1,5 @@
 use super::*;
-use core_meta_capsule_nexus::CoreSet;
+use meta_signal_capsule_nexus::Set as CoreSet;
 use emission_capsule_nexus::{ExternalOutcome, Herdr, Verb};
 use capsule_nexus_core::generated::memory::PendingCreation;
 use capsule_nexus_core::{Core, ExternalResult, InMemory, Memory};
@@ -30,6 +30,8 @@ fn current_identity() -> PeerIdentity {
 
 fn configure_until_final(bootstrap: &Bootstrap) {
     for setting in [
+        CoreSet::HerdrPath("/bin/true".into()),
+        CoreSet::CallTimeout(Timeout(1_000)),
         CoreSet::StartTimeout(Timeout(1_000)),
         CoreSet::Polling(Timeout(1_000)),
         CoreSet::FrameCapacity(ByteLimit(65_536)),
@@ -106,10 +108,10 @@ fn workspace(root: &str) -> Workspace {
 fn duplicate_created_pane_preserves_owner_and_pending_fact() {
     let pane = Pane { session: Session("external".into()), pane_id: PaneId("same".into()) };
     let mut core = Core::new(InMemory::default());
-    core.prepare_creation(PendingCreation { creation_id: creation_id(1), principal: shared_translator::Principal::Login(UserId(1)), workspace: workspace("/first") }).unwrap();
-    assert_eq!(core.create(creation_id(1), ExternalResult::Succeeded(pane.clone())), Outcome::Created(pane.clone()));
-    core.prepare_creation(PendingCreation { creation_id: creation_id(2), principal: shared_translator::Principal::Login(UserId(2)), workspace: workspace("/second") }).unwrap();
-    assert!(matches!(core.create(creation_id(2), ExternalResult::Succeeded(pane.clone())), Outcome::StoreRefused(ref refusal) if matches!(refusal.store_phase, StorePhase::Observed(_))));
+    core.prepare_creation(PendingCreation { creation_id: creation_id(1), principal: shared_translator::Principal::UserId(UserId(1)), workspace: workspace("/first") }).unwrap();
+    assert_eq!(core.create(creation_id(1), ExternalResult::Succeeded(pane.clone())), Ok(Outcome::Pane(pane.clone())));
+    core.prepare_creation(PendingCreation { creation_id: creation_id(2), principal: shared_translator::Principal::UserId(UserId(2)), workspace: workspace("/second") }).unwrap();
+    assert!(matches!(core.create(creation_id(2), ExternalResult::Succeeded(pane.clone())), Ok(Outcome::StoreRefusal(ref refusal)) if matches!(refusal.store_phase, StorePhase::ObservedEffect(_))));
     assert_eq!(core.memory().owned(&pane).unwrap().unwrap().workspace.root, Root("/first".into()));
     assert!(core.memory().pending(&creation_id(2)).unwrap().is_some());
 }
@@ -120,14 +122,14 @@ fn delayed_prompt_grant_is_refused_after_remove_and_rebind() {
     let caller = capsule_nexus_wire::frame::peer_caller(&std::os::unix::net::UnixStream::pair().unwrap().0).unwrap();
     let identity = PeerIdentity { user_id: caller.user_id.clone(), process_id: caller.process_id.clone() };
     let first = PeerBinding { peer_id: PeerId("first".into()), peer_identity: identity.clone() };
-    assert!(matches!(store.configure(CoreSet::Peer(first.clone()), || Ok(())), core_meta_capsule_nexus::Output::Configured(_)));
+    assert!(matches!(store.configure(CoreSet::PeerBinding(first.clone()), || Ok(())), core_meta_capsule_nexus::Output::Configured(_)));
     let (_, generation) = store.peer_for(&caller).expect("accepted grant");
     assert!(store.peer_grant_is_current(&caller, &first.peer_id, generation));
     let second = PeerBinding { peer_id: PeerId("second".into()), peer_identity: identity };
-    assert!(matches!(store.configure(CoreSet::Peer(second), || Ok(())), core_meta_capsule_nexus::Output::ConfigureRefused(ConfigurationRefusal::Invalid(_))));
+    assert!(matches!(store.configure(CoreSet::PeerBinding(second), || Ok(())), core_meta_capsule_nexus::Output::ConfigureRefused(ConfigurationRefusal::Invalid(_))));
     assert!(matches!(store.configure(CoreSet::RemovePeer(first.peer_id.clone()), || Ok(())), core_meta_capsule_nexus::Output::Configured(_)));
     assert!(!store.peer_grant_is_current(&caller, &first.peer_id, generation));
-    assert!(matches!(store.configure(CoreSet::Peer(first.clone()), || Ok(())), core_meta_capsule_nexus::Output::Configured(_)));
+    assert!(matches!(store.configure(CoreSet::PeerBinding(first.clone()), || Ok(())), core_meta_capsule_nexus::Output::Configured(_)));
     let (_, rebound_generation) = store.peer_for(&caller).expect("rebound grant");
     assert_ne!(generation, rebound_generation);
     assert!(!store.peer_grant_is_current(&caller, &first.peer_id, generation));
@@ -150,9 +152,9 @@ fn agent_listing(pane: &Pane, state: signal_capsule_nexus::State) -> emission_ca
 
 impl ExternalEmitter for StaleListEmitter {
     fn emit(&self, _configuration: &ReadyCoreConfiguration, herdr: Herdr) -> EmissionResult {
-        EmissionResult::External(match herdr.verb {
-            Verb::WorkspaceCreate(_) => ExternalOutcome::Created(self.pane.clone()),
-            Verb::AgentStart(_) => ExternalOutcome::Started(signal_capsule_nexus::State::Busy),
+        Ok(match herdr.verb {
+            Verb::WorkspaceCreate(_) => ExternalOutcome::Pane(self.pane.clone()),
+            Verb::AgentStart(_) => ExternalOutcome::State(signal_capsule_nexus::State::Busy),
             Verb::AgentPrompt(_) => ExternalOutcome::Uncertain,
             Verb::PaneList => {
                 self.list_started.send(()).unwrap();
@@ -166,7 +168,7 @@ impl ExternalEmitter for StaleListEmitter {
 }
 
 fn test_configuration() -> Arc<ReadyCoreConfiguration> {
-    Arc::new(ReadyCoreConfiguration { polling: Duration::from_millis(10), start_timeout: Duration::from_millis(20), frame_capacity_bytes: 4096, transport_timeout: Duration::from_millis(30) })
+    Arc::new(ReadyCoreConfiguration { herdr: translator_contract::Program("/bin/true".into()), call_timeout: Duration::from_millis(10), polling: Duration::from_millis(10), start_timeout: Duration::from_millis(20), frame_capacity_bytes: 4096, transport_timeout: Duration::from_millis(30) })
 }
 
 fn dispatch_for_test(
@@ -174,7 +176,7 @@ fn dispatch_for_test(
     query: signal_capsule_nexus::Input,
     configuration: Arc<ReadyCoreConfiguration>,
 ) -> signal_capsule_nexus::Output {
-    let principal = shared_translator::Principal::Login(current_identity().user_id);
+    let principal = shared_translator::Principal::UserId(current_identity().user_id);
     match dispatcher.dispatch_as(principal, query, configuration) {
         signal_capsule_nexus::Answer::Once(response) => response,
         signal_capsule_nexus::Answer::Subscribed(_) => panic!("one-shot regression dispatched a subscription"),
@@ -197,8 +199,8 @@ fn stale_list_cannot_overwrite_uncertain_prompt_state() {
     dispatcher.emitter = emitter;
     let dispatcher = Arc::new(dispatcher);
     let configuration = test_configuration();
-    assert!(matches!(dispatch_for_test(&dispatcher, Input::Create(workspace("/tmp")), Arc::clone(&configuration)), signal_capsule_nexus::Output::Created(Outcome::Created(_))));
-    assert!(matches!(dispatch_for_test(&dispatcher, Input::Start(Start_Data { pane: pane.clone(), command: Command { agent_name: AgentName("probe".into()), agent_kind: AgentKind::Codex, executable: Executable::Explicit(Program("/bin/true".into())), string_vector: Vec::new() }, label: Label("flow".into()) }), Arc::clone(&configuration)), signal_capsule_nexus::Output::Started(Outcome::Done)));
+    assert!(matches!(dispatch_for_test(&dispatcher, Input::Create(workspace("/tmp")), Arc::clone(&configuration)), signal_capsule_nexus::Output::Created(Outcome::Pane(_))));
+    assert!(matches!(dispatch_for_test(&dispatcher, Input::Start(Start_Data { pane: pane.clone(), command: Command { agent_name: AgentName("probe".into()), agent_kind: AgentKind::Codex, executable: Executable::Program(Program("/bin/true".into())), string_vector: Vec::new() }, label: Label("flow".into()) }), Arc::clone(&configuration)), signal_capsule_nexus::Output::Started(Outcome::Done)));
     let listing = { let dispatcher=Arc::clone(&dispatcher); let configuration=Arc::clone(&configuration); let session=pane.session.clone(); std::thread::spawn(move || dispatch_for_test(&dispatcher, Input::List(session), configuration)) };
     started_rx.recv().unwrap();
     assert!(matches!(dispatch_for_test(&dispatcher, Input::Prompt(Prompt_Data { pane: pane.clone(), text: Text("hello".into()) }), configuration), signal_capsule_nexus::Output::Prompted(Outcome::Uncertain)));
@@ -214,6 +216,8 @@ fn stale_list_cannot_overwrite_uncertain_prompt_state() {
 fn concurrent_configure_responses_do_not_lose_an_applied_setting() {
     let store = Arc::new(ConfigurationStore::default());
     for setting in [
+        CoreSet::HerdrPath("/bin/true".into()),
+        CoreSet::CallTimeout(Timeout(1_000)),
         CoreSet::StartTimeout(Timeout(1_000)),
         CoreSet::Polling(Timeout(1_000)),
         CoreSet::FrameCapacity(ByteLimit(65_536)),

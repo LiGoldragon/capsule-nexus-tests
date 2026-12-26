@@ -38,10 +38,12 @@
           src = source;
           cargoExtraArgs = "--workspace --all-features";
         };
-      in {
+      in
+      assert capsule-nexus.rev == "b19cdcc50b14be7d55f79508de9a3429e24b72ee";
+      {
         checks.regressions = rust.craneLib.cargoTest {
           pname = "capsule-nexus-external-regressions";
-          version = "0.1.0";
+          version = "0.1.1";
           src = source;
           inherit cargoArtifacts;
           cargoTestExtraArgs = "-p capsule-nexus-daemon --lib --all-features";

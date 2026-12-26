@@ -3,11 +3,11 @@
     "capsule-nexus": {
       "flake": false,
       "locked": {
-        "lastModified": 1796965230,
-        "narHash": "sha256-c9/EVXeDjU35gz0CkIPVXwxRdb9UgR97L86VDjykpag=",
+        "lastModified": 1798244694,
+        "narHash": "sha256-kpqmuNxn+xOdqES2mXfGgcDrvaMUwOZ7Klr++vK8GK8=",
         "owner": "LiGoldragon",
         "repo": "capsule-nexus",
-        "rev": "0099cb68ba62e24850c4fe30dda2ef3fb9575836",
+        "rev": "b19cdcc50b14be7d55f79508de9a3429e24b72ee",
         "type": "github"
       },
       "original": {
